@@ -75,7 +75,7 @@ async def test_confirming_erases_only_that_member_everywhere(bot: StdBot, monkey
     assert load_recurring() == bot.state.recurring
     assert (config.expected_respondent_ids, config.creator_id) == ([11], NOBODY)
     assert {call.args[0] for call in channel.fetch_message.await_args_list} == {1, 2, 3}
-    assert "is deleted" in interaction.edit_original_response.await_args.kwargs["content"]
+    assert "has deleted everything" in interaction.edit_original_response.await_args.kwargs["content"]
 
 
 async def test_no_file_mentions_the_member_afterwards(bot: StdBot, tmp_path: Path) -> None:

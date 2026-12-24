@@ -3,6 +3,8 @@
 import discord
 from discord import app_commands
 
+from std_bot.config import PRIVACY_POLICY_URL
+
 HELP_FIELDS = (
     (
         "/std → One-time Poll",
@@ -47,7 +49,8 @@ HELP_FIELDS = (
         "/std → Forget Me",
         (
             "Deletes everything the bot stores about you, in every server and in its backups.\n"
-            "The bot knows you only by your Discord user ID."
+            "The bot knows you only by your Discord user ID. "
+            f"[Privacy policy]({PRIVACY_POLICY_URL})"
         ),
     ),
 )

@@ -61,6 +61,10 @@ class RecurringPollConfig(RecurringPollDraft):
     last_reminded_week: str | None = None
     usual_start: StartTime | None = None
 
+    def known_users(self) -> set[int]:
+        """Return every user the configuration names."""
+        return {self.creator_id, *self.expected_respondent_ids}
+
     def forget(self, user_id: int) -> None:
         """Remove a user from the expected people, and as the creator."""
         self.expected_respondent_ids = [other for other in self.expected_respondent_ids if other != user_id]
