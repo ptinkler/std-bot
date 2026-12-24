@@ -1,0 +1,142 @@
+"""The "everyone has answered" message and the life of a poll after voting."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from unittest.mock import MagicMock
+
+import discord
+import pytest
+
+from std_bot.bot import StdBot
+from std_bot.domain.poll import PollData
+from std_bot.scheduler.expiry import expire_polls
+from std_bot.storage.polls import load_polls, save_poll
+from std_bot.ui.poll_view import PollView
+from std_bot.ui.result import FinalizeView, start_finalizing
+from tests.factories import make_channel, make_guild, make_interaction, make_poll, serve_guild
+
+ANSWERED_ID = 888
+
+
+def _track(bot: StdBot, monkeypatch: pytest.MonkeyPatch, **changes: object) -> tuple[PollData, Any]:
+    channel = make_channel(ANSWERED_ID)
+    serve_guild(bot, monkeypatch, make_guild(channel))
+    poll = make_poll(**{"expected_respondent_ids": [10, 11], **changes})
+    bot.state.polls[555] = poll
+    save_poll(555, poll)
+    return poll, channel
+
+
+async def test_the_last_answer_posts_one_message_with_a_button(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing is sent while someone is missing; the last person is pinged, replying to the poll."""
+    poll, channel = _track(bot, monkeypatch)
+    view = PollView(bot, poll)
+    await view.vote(make_interaction(10), 0)
+    channel.send.assert_not_awaited()
+
+    await view.vote(make_interaction(11), 0)
+
+    channel.send.assert_awaited_once()
+    assert "<@11> you were last" in channel.send.await_args.args[0]
+    assert channel.send.await_args.kwargs["reference"].message_id == 555
+    assert isinstance(channel.send.await_args.kwargs["view"], FinalizeView)
+    assert load_polls()[555].answered_msg_id == ANSWERED_ID
+
+
+async def test_quick_votes_edit_the_message_instead_of_posting_again(
+    bot: StdBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two votes handled at once give one message, updated with both dates."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}, 1: {10}})
+
+    async def slow_send(*_args: object, **_kwargs: object) -> MagicMock:
+        await asyncio.sleep(0)
+        return MagicMock(id=ANSWERED_ID)
+
+    channel.send.side_effect = slow_send
+    view = PollView(bot, poll)
+    await asyncio.gather(view.vote(make_interaction(11), 0), view.vote(make_interaction(11), 1))
+
+    channel.send.assert_awaited_once()
+    content = channel.fetch_message.return_value.edit.await_args.kwargs["content"]
+    assert "**Monday, <t:1043200:D>**, **Tuesday, <t:1129600:D>**" in content
+
+
+async def test_everyone_unavailable_is_announced_without_a_button(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A "can't make any" tick counts as an answer, but leaves nothing to finalise."""
+    poll, channel = _track(bot, monkeypatch, cannot_attend={10})
+    await PollView(bot, poll).cannot_attend.callback(make_interaction(11))
+    assert "No date works for anyone." in channel.send.await_args.args[0]
+    assert "view" not in channel.send.await_args.kwargs
+
+
+async def test_a_failed_announcement_is_retried_on_the_next_vote(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """If Discord refuses the message the vote still counts, and nothing is recorded as posted."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}})
+    channel.send.side_effect = discord.HTTPException(MagicMock(status=403), "nope")
+    await PollView(bot, poll).vote(make_interaction(11), 0)
+    assert load_polls()[555].votes[0] == {10, 11}
+    assert poll.answered_msg_id is None
+
+
+async def test_polls_without_expected_people_are_not_announced(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without expected respondents nobody can be last."""
+    poll, channel = _track(bot, monkeypatch, expected_respondent_ids=[])
+    await PollView(bot, poll).vote(make_interaction(10), 0)
+    channel.send.assert_not_awaited()
+
+
+async def test_votes_are_refused_once_the_poll_is_not_open(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stale vote button must not bring the old message back."""
+    poll, _channel = _track(bot, monkeypatch)
+    view = PollView(bot, poll)
+    assert await view.interaction_check(make_interaction(10))
+    poll.closed = True
+    assert not await view.interaction_check(make_interaction(10))
+
+
+async def test_finalizing_offers_only_unscheduled_dates(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second time round, the date that already has an event is left out."""
+    poll, _channel = _track(bot, monkeypatch, scheduled={0: 1234})
+    interaction = make_interaction()
+    await FinalizeView(bot, poll, 555).finalize.callback(interaction)
+    options = interaction.response.send_message.await_args.kwargs["view"].date.options
+    assert [option.value for option in options] == ["1"]
+
+    poll.scheduled[1] = 5678
+    await start_finalizing(bot, poll, 555, interaction)
+    assert "already scheduled" in interaction.response.send_message.await_args.args[0]
+
+
+async def test_cancelling_updates_the_answered_message(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its button must not finalise a cancelled poll."""
+    poll, channel = _track(bot, monkeypatch, answered_msg_id=ANSWERED_ID)
+    await PollView(bot, poll).cancel.callback(make_interaction(poll.creator_id))
+    kwargs = channel.fetch_message.return_value.edit.await_args.kwargs
+    assert "was cancelled" in kwargs["content"]
+    assert kwargs["view"] is None
+
+
+async def test_closed_polls_expire_when_their_dates_are_over(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The buttons go from both messages once the last date has ended everywhere, not before."""
+    last = datetime(2026, 11, 29, tzinfo=UTC)
+    changes = {"dates": [int(last.timestamp())], "votes": {0: {10, 11}}, "answered_msg_id": ANSWERED_ID}
+    _poll, channel = _track(bot, monkeypatch, closed=True, **changes)
+
+    await expire_polls(bot, last + timedelta(hours=35))
+    assert 555 in bot.state.polls
+
+    await expire_polls(bot, last + timedelta(hours=36))
+    assert bot.state.polls == {}
+    assert load_polls() == {}
+    edits = channel.fetch_message.return_value.edit.await_args_list
+    assert [edit.kwargs["view"] for edit in edits] == [None, None]
+    assert "Works for everyone" in edits[1].kwargs["content"]
+
+
+async def test_open_polls_do_not_expire(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only polls that ended are retired."""
+    _track(bot, monkeypatch)
+    await expire_polls(bot, datetime(2030, 1, 1, tzinfo=UTC))
+    assert 555 in bot.state.polls

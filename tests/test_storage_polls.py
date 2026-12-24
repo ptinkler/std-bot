@@ -16,6 +16,10 @@ def _poll() -> PollData:
         cannot_attend={12},
         allow_cannot_attend=False,
         expected_respondent_ids=[10, 11, 12],
+        closed=True,
+        scheduled={1: 1234},
+        answered_msg_id=888,
+        answered_by=12,
     )
 
 
@@ -60,3 +64,5 @@ def test_old_poll_rows_without_newer_fields_load_with_defaults() -> None:
     assert poll.cannot_attend == set()
     assert poll.allow_cannot_attend is True
     assert poll.expected_respondent_ids == []
+    assert poll.is_open
+    assert poll.answered_msg_id is None

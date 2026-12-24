@@ -10,6 +10,7 @@ from discord.ext import tasks
 from std_bot.bot import StdBot
 from std_bot.domain.recurring import RecurringPollConfig
 from std_bot.domain.schedule import iso_week
+from std_bot.scheduler.expiry import expire_polls
 from std_bot.scheduler.posting import post_recurring_poll
 from std_bot.scheduler.reminders import send_reminders
 
@@ -42,10 +43,14 @@ class RecurringScheduler:
         self._tick.start()
 
     async def run_once(self) -> None:
-        """Check every recurring poll against the current time."""
+        """Check every recurring poll against the current time, then retire polls whose dates are over."""
         now = self._clock()
         for config in list(self._bot.state.recurring.values()):
             await self._check(config, now)
+        try:
+            await expire_polls(self._bot, now)
+        except Exception:
+            log.exception("error expiring polls")
 
     async def _check(self, config: RecurringPollConfig, now: datetime) -> None:
         # A broken config (e.g. a bad timezone) must not stop the others.

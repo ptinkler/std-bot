@@ -4,8 +4,10 @@ import itertools
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from std_bot.domain.schedule import iso_week, next_post_datetime, next_week_dates, upcoming_days
-from std_bot.timestamps import date_label, format_date
+from std_bot.timestamps import date_label, format_date, format_day
 
 DAY = 86400
 MONDAY_10 = datetime(2026, 11, 23, 10, 0, tzinfo=UTC)
@@ -57,4 +59,14 @@ def test_date_formats() -> None:
     """The label has no zero padding; the full form carries Discord's timestamp markup."""
     timestamp = int(datetime(2026, 11, 3, tzinfo=UTC).timestamp())  # a Tuesday
     assert date_label(timestamp) == "Tue, Nov 3"
-    assert format_date(timestamp) == f"Tuesday, <t:{timestamp}:D> (<t:{timestamp}:R>)"
+    midday = timestamp + 12 * 3600
+    assert format_date(timestamp) == f"Tuesday, <t:{midday}:D> (<t:{midday}:R>)"
+
+
+@pytest.mark.parametrize("zone", ["Pacific/Honolulu", "America/Los_Angeles", "Europe/London", "Australia/Sydney"])
+def test_the_date_discord_shows_matches_the_weekday(zone: str) -> None:
+    """Discord converts the timestamp to the viewer's timezone; it must still be the day named beside it."""
+    midnight_utc = int(datetime(2026, 12, 28, tzinfo=UTC).timestamp())
+    weekday, markup = format_day(midnight_utc).split(", ")
+    shown = datetime.fromtimestamp(int(markup.split(":")[1]), tz=ZoneInfo(zone))
+    assert (weekday, shown.day) == ("Monday", 28)

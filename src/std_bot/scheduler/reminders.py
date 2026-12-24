@@ -22,7 +22,8 @@ def _open_poll(bot: StdBot, config: RecurringPollConfig) -> PollData | None:
         return None
     if not config.expected_respondent_ids and config.expected_role_id is None:
         return None
-    return bot.state.polls.get(config.last_poll_msg_id)
+    poll = bot.state.polls.get(config.last_poll_msg_id)
+    return poll if poll is not None and poll.is_open else None
 
 
 async def send_reminders(bot: StdBot, config: RecurringPollConfig, now_local: datetime) -> None:

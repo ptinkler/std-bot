@@ -10,7 +10,7 @@ from std_bot.ui.finalize.time_modal import TimeInputModal
 
 
 class FinalizeSelectView(discord.ui.View):
-    """A drop-down of the poll's dates with their vote counts."""
+    """A drop-down of the poll's dates that have no event yet, with their vote counts."""
 
     def __init__(self, context: FinalizeContext) -> None:
         """Create the view for the poll in `context`."""
@@ -23,6 +23,7 @@ class FinalizeSelectView(discord.ui.View):
                 value=str(index),
             )
             for index, timestamp in enumerate(context.poll.dates)
+            if index not in context.poll.scheduled
         ]
 
     @discord.ui.select(placeholder="Choose date...")

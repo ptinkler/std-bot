@@ -14,7 +14,8 @@ from std_bot.ui.finalize.location import LocationView
 from std_bot.ui.finalize.select import FinalizeSelectView
 from std_bot.ui.finalize.time_modal import TimeInputModal
 from std_bot.ui.finalize.timezone import TimezoneSelectView
-from tests.factories import make_channel, make_guild, make_interaction, make_poll
+from std_bot.ui.result import show_result
+from tests.factories import make_channel, make_guild, make_interaction, make_poll, serve_guild
 
 EVENT_TS = 1_800_000_000
 
@@ -23,7 +24,7 @@ def _context(bot: StdBot) -> FinalizeContext:
     poll = make_poll(dates=[int(datetime(2026, 11, 28, tzinfo=UTC).timestamp())])
     bot.state.polls[555] = poll
     save_poll(555, poll)
-    return FinalizeContext(bot, poll, 555)
+    return FinalizeContext(bot, poll, 555, show_result)
 
 
 def _interaction_in_guild(channel: object) -> MagicMock:
@@ -57,12 +58,15 @@ async def test_the_timezone_step_computes_the_event_timestamp(bot: StdBot, monke
     assert view.event_ts == int(datetime(2026, 11, 29, 0, 0, tzinfo=UTC).timestamp())
 
 
-async def test_finalizing_creates_an_external_event_and_closes_the_poll(bot: StdBot) -> None:
+async def test_finalizing_creates_an_external_event_and_closes_the_poll(
+    bot: StdBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Without a voice channel the event is external; the poll message is edited and the poll forgotten."""
     channel = make_channel()
     interaction = _interaction_in_guild(channel)
+    serve_guild(bot, monkeypatch, interaction.guild)
 
-    await finalize_poll(_context(bot), interaction, EVENT_TS, None)
+    await finalize_poll(_context(bot), interaction, 0, EVENT_TS, None)
 
     kwargs = interaction.guild.create_scheduled_event.await_args.kwargs
     assert kwargs["entity_type"] == discord.EntityType.external
@@ -72,6 +76,7 @@ async def test_finalizing_creates_an_external_event_and_closes_the_poll(bot: Std
     assert bot.state.polls == {}
     assert load_polls() == {}
     channel.fetch_message.return_value.edit.assert_awaited_once()
+    assert channel.fetch_message.return_value.edit.await_args.kwargs["view"] is None
     interaction.followup.send.assert_awaited_once()
 
 
@@ -79,7 +84,7 @@ async def test_finalizing_with_a_voice_channel_creates_a_voice_event(bot: StdBot
     """The chosen channel is passed on and the event is a voice event."""
     interaction = _interaction_in_guild(make_channel())
     voice = MagicMock(id=44)
-    await finalize_poll(_context(bot), interaction, EVENT_TS, voice)
+    await finalize_poll(_context(bot), interaction, 0, EVENT_TS, voice)
     kwargs = interaction.guild.create_scheduled_event.await_args.kwargs
     assert kwargs["entity_type"] == discord.EntityType.voice
     assert kwargs["channel"] is voice
@@ -89,6 +94,36 @@ async def test_a_discord_error_is_reported_and_the_poll_is_kept(bot: StdBot) -> 
     """If Discord refuses the event, the user is told and nothing is closed."""
     interaction = _interaction_in_guild(make_channel())
     interaction.guild.create_scheduled_event.side_effect = discord.HTTPException(MagicMock(status=400), "nope")
-    await finalize_poll(_context(bot), interaction, EVENT_TS, None)
+    await finalize_poll(_context(bot), interaction, 0, EVENT_TS, None)
     assert "Failed to create event" in interaction.response.send_message.await_args.args[0]
     assert 555 in bot.state.polls
+
+
+async def test_a_date_cannot_be_scheduled_twice(bot: StdBot) -> None:
+    """A second person finishing the same flow is told, and no duplicate event is made."""
+    context = _context(bot)
+    await finalize_poll(context, _interaction_in_guild(make_channel()), 0, EVENT_TS, None)
+    second = _interaction_in_guild(make_channel())
+    await finalize_poll(context, second, 0, EVENT_TS, None)
+    second.guild.create_scheduled_event.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("other_day", "kept"), [(timedelta(days=3), True), (timedelta(days=-3), False)])
+async def test_another_winning_date_keeps_the_poll_until_it_is_past(
+    bot: StdBot, monkeypatch: pytest.MonkeyPatch, other_day: timedelta, kept: bool
+) -> None:
+    """The message offers "Schedule another day" only while a second winning date is still to come."""
+    now = datetime.now(UTC)
+    dates = [int((now + timedelta(days=1)).timestamp()), int((now + other_day).timestamp())]
+    poll = make_poll(dates=dates, votes={0: {10}, 1: {10}}, expected_respondent_ids=[10])
+    bot.state.polls[555] = poll
+    channel = make_channel()
+    interaction = _interaction_in_guild(channel)
+    serve_guild(bot, monkeypatch, interaction.guild)
+
+    await finalize_poll(FinalizeContext(bot, poll, 555, show_result), interaction, 0, EVENT_TS, None)
+
+    assert (555 in bot.state.polls) is kept
+    assert (555 in load_polls()) is kept
+    view = channel.fetch_message.return_value.edit.await_args.kwargs["view"]
+    assert (view.finalize.label if view else None) == ("Schedule another day" if kept else None)

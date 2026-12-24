@@ -13,6 +13,7 @@ from std_bot.storage.recurring import update_recurring
 from std_bot.ui.publish import refresh_poll_message
 from std_bot.ui.recurring.edit_modal import RecurringScheduleEditModal
 from std_bot.ui.recurring.options import RecurringOptionsView
+from std_bot.ui.result import update_answered
 from std_bot.ui.text import describe_reminded, on_off
 
 log = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ class RecurringEditView(RecurringOptionsView):
         """Apply the new expected set and can't-attend option to the poll that is open right now, if any."""
         msg_id = self.config.last_poll_msg_id
         poll = self.bot.state.polls.get(msg_id) if msg_id is not None else None
-        if msg_id is None or poll is None:
+        if msg_id is None or poll is None or not poll.is_open:
             return
         guild = self.bot.get_guild(self.config.guild_id)
         poll.expected_respondent_ids = resolve_expected_ids(
@@ -46,6 +47,7 @@ class RecurringEditView(RecurringOptionsView):
         channel = guild.get_channel(self.config.channel_id) if guild else None
         if isinstance(channel, discord.abc.Messageable):
             await refresh_poll_message(self.bot, channel, msg_id, poll)
+            await update_answered(self.bot, poll, msg_id)
 
     async def commit(self, interaction: discord.Interaction) -> None:
         """Save the options, update the open poll and confirm."""

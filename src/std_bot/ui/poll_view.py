@@ -10,9 +10,8 @@ from std_bot.domain.poll import PollData
 from std_bot.embeds import build_poll_embed, build_votes_embed
 from std_bot.polls.lifecycle import untrack_poll
 from std_bot.storage.polls import save_poll
-from std_bot.timestamps import date_label, format_date
-from std_bot.ui.finalize.context import FinalizeContext
-from std_bot.ui.finalize.select import FinalizeSelectView
+from std_bot.timestamps import date_label
+from std_bot.ui.result import show_cancelled, start_finalizing, update_answered
 
 log = logging.getLogger(__name__)
 
@@ -71,9 +70,17 @@ class PollView(discord.ui.View):
         if not poll.allow_cannot_attend:
             self.remove_item(self.cannot_attend)
 
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        """Refuse a button pressed just after voting ended, before the message changed for that user."""
+        if self.poll.is_open:
+            return True
+        await interaction.response.send_message("This poll is no longer open.", ephemeral=True)
+        return False
+
     async def _update_message(self, interaction: discord.Interaction) -> None:
         save_poll(message_id(interaction), self.poll)
         await interaction.response.edit_message(embed=build_poll_embed(self.poll), view=self)
+        await update_answered(self.bot, self.poll, message_id(interaction), responder_id=interaction.user.id)
 
     async def vote(self, interaction: discord.Interaction, index: int) -> None:
         """Toggle a vote and refresh the poll message."""
@@ -113,14 +120,7 @@ class PollView(discord.ui.View):
     @discord.ui.button(label="Finalize Event", style=discord.ButtonStyle.success, custom_id="finalize", row=ACTION_ROW)
     async def finalize(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
         """Start picking the winning date."""
-        lines = [
-            f"**{index + 1}.** {format_date(timestamp)} — {len(self.poll.voters(index))} votes"
-            for index, timestamp in enumerate(self.poll.dates)
-        ]
-        view = FinalizeSelectView(FinalizeContext(self.bot, self.poll, message_id(interaction)))
-        await interaction.response.send_message(
-            "**Pick the winning date:**\n" + "\n".join(lines), view=view, ephemeral=True
-        )
+        await start_finalizing(self.bot, self.poll, message_id(interaction), interaction)
 
     @discord.ui.button(label="Cancel Poll", style=discord.ButtonStyle.danger, custom_id="cancel", row=ACTION_ROW)
     async def cancel(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
@@ -133,3 +133,4 @@ class PollView(discord.ui.View):
         await interaction.response.defer()
         if interaction.message is not None:
             await interaction.message.delete()
+        await show_cancelled(self.bot, self.poll)

@@ -26,6 +26,10 @@ class PollRecord(_PollCore):
     cannot_attend: list[int]
     allow_cannot_attend: bool
     expected_respondent_ids: list[int]
+    closed: bool
+    scheduled: dict[str, int]
+    answered_msg_id: int | None
+    answered_by: int | None
 
 
 class StoredPoll(_PollCore, total=False):
@@ -34,6 +38,10 @@ class StoredPoll(_PollCore, total=False):
     cannot_attend: list[int]
     allow_cannot_attend: bool
     expected_respondent_ids: list[int]
+    closed: bool
+    scheduled: dict[str, int]
+    answered_msg_id: int | None
+    answered_by: int | None
 
 
 def _encode(poll: PollData) -> str:
@@ -48,6 +56,10 @@ def _encode(poll: PollData) -> str:
         cannot_attend=sorted(poll.cannot_attend),
         allow_cannot_attend=poll.allow_cannot_attend,
         expected_respondent_ids=poll.expected_respondent_ids,
+        closed=poll.closed,
+        scheduled={str(index): event_ts for index, event_ts in poll.scheduled.items()},
+        answered_msg_id=poll.answered_msg_id,
+        answered_by=poll.answered_by,
     )
     return json.dumps(record)
 
@@ -65,6 +77,10 @@ def _decode(raw: str) -> PollData:
         cannot_attend=set(record.get("cannot_attend", [])),
         allow_cannot_attend=record.get("allow_cannot_attend", True),
         expected_respondent_ids=record.get("expected_respondent_ids", []),
+        closed=record.get("closed", False),
+        scheduled={int(index): event_ts for index, event_ts in record.get("scheduled", {}).items()},
+        answered_msg_id=record.get("answered_msg_id"),
+        answered_by=record.get("answered_by"),
     )
 
 

@@ -19,6 +19,10 @@ class PollData:
         cannot_attend: Users who ticked "can't make any".
         allow_cannot_attend: Whether the "can't make any" option is offered.
         expected_respondent_ids: Users who are expected to respond.
+        closed: Whether voting ended because the next weekly poll was posted.
+        scheduled: Date index to the start (unix timestamp) of the event created for it.
+        answered_msg_id: Message announcing that everyone expected has answered, once posted.
+        answered_by: User whose answer completed the poll.
     """
 
     event_name: str
@@ -31,6 +35,15 @@ class PollData:
     cannot_attend: set[int] = field(default_factory=set)
     allow_cannot_attend: bool = True
     expected_respondent_ids: list[int] = field(default_factory=list)
+    closed: bool = False
+    scheduled: dict[int, int] = field(default_factory=dict)
+    answered_msg_id: int | None = None
+    answered_by: int | None = None
+
+    @property
+    def is_open(self) -> bool:
+        """Whether the poll still takes votes."""
+        return not self.closed and not self.scheduled
 
     def voters(self, date_index: int) -> set[int]:
         """Return the users who voted for a date."""
@@ -47,6 +60,26 @@ class PollData:
         """Return the given users who have not responded yet, in the order given."""
         responded = self.responded_users()
         return [user_id for user_id in expected_ids if user_id not in responded]
+
+    def pending(self) -> list[int]:
+        """Return the expected respondents who have not responded yet."""
+        return self.pending_among(self.expected_respondent_ids)
+
+    def attendees(self, date_index: int) -> set[int]:
+        """Return the voters for a date that count towards the result: the expected ones, or all if none are."""
+        voters = self.voters(date_index)
+        return voters & set(self.expected_respondent_ids) if self.expected_respondent_ids else voters
+
+    def winning_dates(self) -> list[int]:
+        """Return the indexes of the dates every expected respondent can make; empty if nobody is expected."""
+        expected = set(self.expected_respondent_ids)
+        return [index for index in range(len(self.dates)) if expected and expected <= self.voters(index)]
+
+    def best_dates(self) -> list[int]:
+        """Return the indexes of the dates with the most attendees; empty if no date has any."""
+        counts = [len(self.attendees(index)) for index in range(len(self.dates))]
+        most = max(counts, default=0)
+        return [index for index, count in enumerate(counts) if count == most and most > 0]
 
     def toggle_vote(self, date_index: int, user_id: int) -> bool:
         """Add or remove a user's vote for a date; voting clears "can't make any".

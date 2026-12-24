@@ -1,5 +1,6 @@
 """The Discord client."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Self
 
@@ -15,6 +16,7 @@ class StdBot(discord.Client):
     Attributes:
         tree: Slash commands.
         state: Polls and recurring configs currently tracked in memory.
+        result_lock: Held while posting or editing result messages, so quick votes cannot post one twice.
     """
 
     def __init__(self, setup: Callable[[Self], Awaitable[None]]) -> None:
@@ -25,6 +27,7 @@ class StdBot(discord.Client):
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
         self.state = BotState()
+        self.result_lock = asyncio.Lock()
         self._setup = setup
 
     async def setup_hook(self) -> None:
