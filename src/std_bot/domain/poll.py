@@ -6,6 +6,21 @@ from dataclasses import dataclass, field
 from std_bot.domain.start_time import StartTime
 
 
+@dataclass(frozen=True, kw_only=True)
+class Reminder:
+    """The message that reminded people to answer a poll.
+
+    Attributes:
+        msg_id: Its message id.
+        resets_at: When the poll resets (unix timestamp).
+        user_ids: Everyone it pinged.
+    """
+
+    msg_id: int
+    resets_at: int
+    user_ids: list[int]
+
+
 @dataclass(kw_only=True)
 class PollData:
     """One availability poll.
@@ -28,6 +43,7 @@ class PollData:
         scheduled: Date index to the start (unix timestamp) of the event created for it.
         answered_msg_id: Message announcing that everyone expected has answered, once posted.
         answered_by: User whose answer completed the poll.
+        reminder: The reminder currently in the channel, if any.
     """
 
     event_name: str
@@ -47,6 +63,7 @@ class PollData:
     scheduled: dict[int, int] = field(default_factory=dict)
     answered_msg_id: int | None = None
     answered_by: int | None = None
+    reminder: Reminder | None = None
 
     @property
     def is_open(self) -> bool:
