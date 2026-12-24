@@ -98,15 +98,15 @@ async def test_votes_are_refused_once_the_poll_is_not_open(bot: StdBot, monkeypa
 
 async def test_finalizing_offers_only_unscheduled_dates(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
     """The second time round, the date that already has an event is left out."""
-    poll, _channel = _track(bot, monkeypatch, scheduled={0: 1234})
+    poll, _channel = _track(bot, monkeypatch, scheduled={0: 1234}, dates=[4_000_000_000, 4_000_086_400])
     interaction = make_interaction()
     await FinalizeButton(bot, poll, 555).callback(interaction)
-    options = interaction.response.send_message.await_args.kwargs["view"].date.options
+    options = interaction.response.send_modal.await_args.args[0].date.options
     assert [option.value for option in options] == ["1"]
 
     poll.scheduled[1] = 5678
     await start_finalizing(bot, poll, 555, interaction)
-    assert "already scheduled" in interaction.response.send_message.await_args.args[0]
+    assert "no dates left" in interaction.response.send_message.await_args.args[0]
 
 
 async def test_closed_polls_expire_when_their_dates_are_over(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:

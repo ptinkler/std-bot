@@ -6,6 +6,7 @@ from typing import TypedDict
 from std_bot.database.engine import open_session
 from std_bot.database.tables import PollRow
 from std_bot.domain.poll import PollData
+from std_bot.domain.start_time import StartTime
 
 
 class _PollCore(TypedDict):
@@ -27,6 +28,9 @@ class PollRecord(_PollCore):
     allow_cannot_attend: bool
     expected_respondent_ids: list[int]
     mention_role_id: int | None
+    recurring_id: int | None
+    usual_start_time: str | None
+    usual_start_zone: str | None
     closed: bool
     scheduled: dict[str, int]
     answered_msg_id: int | None
@@ -40,6 +44,9 @@ class StoredPoll(_PollCore, total=False):
     allow_cannot_attend: bool
     expected_respondent_ids: list[int]
     mention_role_id: int | None
+    recurring_id: int | None
+    usual_start_time: str | None
+    usual_start_zone: str | None
     closed: bool
     scheduled: dict[str, int]
     answered_msg_id: int | None
@@ -59,6 +66,9 @@ def _encode(poll: PollData) -> str:
         allow_cannot_attend=poll.allow_cannot_attend,
         expected_respondent_ids=poll.expected_respondent_ids,
         mention_role_id=poll.mention_role_id,
+        recurring_id=poll.recurring_id,
+        usual_start_time=poll.usual_start.text if poll.usual_start else None,
+        usual_start_zone=poll.usual_start.zone if poll.usual_start else None,
         closed=poll.closed,
         scheduled={str(index): event_ts for index, event_ts in poll.scheduled.items()},
         answered_msg_id=poll.answered_msg_id,
@@ -81,6 +91,8 @@ def _decode(raw: str) -> PollData:
         allow_cannot_attend=record.get("allow_cannot_attend", True),
         expected_respondent_ids=record.get("expected_respondent_ids", []),
         mention_role_id=record.get("mention_role_id"),
+        recurring_id=record.get("recurring_id"),
+        usual_start=StartTime.from_text(record.get("usual_start_time"), record.get("usual_start_zone")),
         closed=record.get("closed", False),
         scheduled={int(index): event_ts for index, event_ts in record.get("scheduled", {}).items()},
         answered_msg_id=record.get("answered_msg_id"),

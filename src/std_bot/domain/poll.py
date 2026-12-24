@@ -3,6 +3,8 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from std_bot.domain.start_time import StartTime
+
 
 @dataclass(kw_only=True)
 class PollData:
@@ -20,6 +22,8 @@ class PollData:
         allow_cannot_attend: Whether the "can't make any" option is offered.
         expected_respondent_ids: Users who are expected to respond.
         mention_role_id: Role the poll message pings, if any.
+        recurring_id: The recurring poll it was posted by, if any.
+        usual_start: When its event would normally start, so its dates can be shown with that time.
         closed: Whether voting ended because the next weekly poll was posted.
         scheduled: Date index to the start (unix timestamp) of the event created for it.
         answered_msg_id: Message announcing that everyone expected has answered, once posted.
@@ -37,6 +41,8 @@ class PollData:
     allow_cannot_attend: bool = True
     expected_respondent_ids: list[int] = field(default_factory=list)
     mention_role_id: int | None = None
+    recurring_id: int | None = None
+    usual_start: StartTime | None = None
     closed: bool = False
     scheduled: dict[int, int] = field(default_factory=dict)
     answered_msg_id: int | None = None

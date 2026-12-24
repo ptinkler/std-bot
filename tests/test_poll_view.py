@@ -143,12 +143,8 @@ async def test_see_votes_is_private_and_lists_pending_respondents(bot: StdBot) -
     assert pending.value == "<@11>"
 
 
-async def test_finalize_offers_the_dates_with_vote_counts(bot: StdBot) -> None:
-    """The reply lists every date and carries the date picker."""
-    view = _view(bot, votes={0: {10}})
+async def test_finalize_opens_the_form(bot: StdBot) -> None:
+    """The button goes straight to the form, for this poll's message."""
     interaction = make_interaction(CREATOR)
-    await view.actions.finalize.callback(interaction)
-    args, kwargs = interaction.response.send_message.await_args
-    assert "**1.**" in args[0]
-    assert "1 votes" in args[0]
-    assert kwargs["ephemeral"] is True
+    await PollView(bot, make_poll(dates=[4_000_000_000])).actions.finalize.callback(interaction)
+    assert interaction.response.send_modal.await_args.args[0].context.msg_id == 555

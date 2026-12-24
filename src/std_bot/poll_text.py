@@ -6,14 +6,14 @@ Discord allows a limited amount of text in one message, so long lists of names a
 from std_bot.domain.poll import PollData
 from std_bot.formatting import mention_limited
 from std_bot.outcomes import describe_result, describe_scheduled
-from std_bot.timestamps import format_day
+from std_bot.timestamps import format_candidate
 
 MAX_MESSAGE_TEXT = 4000
 MAX_NAMES_SHOWN = 15
 # Upper estimates: a mention with its space, a date's own line with its "+N more", and all the fixed text.
 MENTION_LENGTH = 24
 DATE_LINE_LENGTH = 90
-FIXED_TEXT_LENGTH = 350
+FIXED_TEXT_LENGTH = 400
 
 
 def _name_lists(poll: PollData) -> list[int]:
@@ -53,7 +53,7 @@ def date_text(poll: PollData, index: int, *, numbered: bool = False) -> str:
     A numbered date also carries its count, because its button only shows the number.
     """
     mark = "🟢" if index in poll.best_dates() else "▫️"
-    day = format_day(poll.dates[index])
+    day = format_candidate(poll, index)
     line = f"{mark} **{index + 1}.** {day} — **{vote_count(poll, index)}**" if numbered else f"{mark} {day}"
     voters = sorted(poll.voters(index))
     return f"{line}\n{mention_limited(voters, names_shown(poll)) if voters else '*no votes yet*'}"
@@ -77,7 +77,8 @@ def status_text(poll: PollData) -> str:
 def hint_text(poll: PollData) -> str:
     """Return the small print explaining the buttons."""
     cannot = ", or 🚫 if you can't make any" if poll.allow_cannot_attend else ""
-    return f"-# Press the button for each date you can make{cannot} • anyone can Finalize to schedule"
+    usual = " • times are the usual start" if poll.usual_start else ""
+    return f"-# Press the button for each date you can make{cannot} • anyone can Finalize to schedule{usual}"
 
 
 def result_text(poll: PollData) -> str:

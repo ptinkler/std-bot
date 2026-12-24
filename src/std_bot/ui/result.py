@@ -15,27 +15,15 @@ from std_bot.guilds import poll_channel
 from std_bot.outcomes import answered_text
 from std_bot.poll_text import result_text
 from std_bot.storage.polls import save_poll
-from std_bot.timestamps import format_date
 from std_bot.ui.finalize.context import FinalizeContext
-from std_bot.ui.finalize.select import FinalizeSelectView
+from std_bot.ui.finalize.form import open_form
 
 log = logging.getLogger(__name__)
 
 
 async def start_finalizing(bot: StdBot, poll: PollData, msg_id: int, interaction: discord.Interaction) -> None:
-    """Privately offer the dates of the poll posted as `msg_id` that have no event yet."""
-    lines = [
-        f"**{index + 1}.** {format_date(timestamp)} — {len(poll.voters(index))} votes"
-        for index, timestamp in enumerate(poll.dates)
-        if index not in poll.scheduled
-    ]
-    if not lines:
-        await interaction.response.send_message("Every date is already scheduled.", ephemeral=True)
-        return
-    view = FinalizeSelectView(FinalizeContext(bot, poll, msg_id, show_result))
-    await interaction.response.send_message(
-        "**Pick the winning date:**\n" + "\n".join(lines), view=view, ephemeral=True
-    )
+    """Open the finalise form for the poll posted as `msg_id`."""
+    await open_form(FinalizeContext(bot, poll, msg_id, show_result), interaction, editing=False)
 
 
 class FinalizeButton(discord.ui.Button[Any]):

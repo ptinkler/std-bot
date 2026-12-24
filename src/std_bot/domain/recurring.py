@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 
+from std_bot.domain.start_time import StartTime
+
 
 @dataclass(kw_only=True)
 class RecurringPollDraft:
@@ -49,9 +51,11 @@ class RecurringPollConfig(RecurringPollDraft):
         last_posted_week: ISO week (e.g. "2026-W47") of the last poll posted.
         last_poll_msg_id: Message id of the poll currently open.
         last_reminded_week: ISO week the last reminder was sent for.
+        usual_start: Start time of the event last scheduled from it.
     """
 
     id: int
     last_posted_week: str | None = None
     last_poll_msg_id: int | None = None
     last_reminded_week: str | None = None
+    usual_start: StartTime | None = None

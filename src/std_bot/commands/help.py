@@ -23,7 +23,8 @@ HELP_FIELDS = (
             "Anyone expected who hasn't responded ~24h before the poll resets gets an @ping "
             "in the channel. Once they have all responded, the bot posts the best dates with a **Finalize** button.\n"
             "Each poll shows **Mon-Sun of the following week** for members to vote on.\n"
-            "When the new poll posts, last week's shrinks to its result and can be finalized until its dates pass."
+            "When the new poll posts, last week's shrinks to its result and can be finalized until its dates pass.\n"
+            "Dates show the start time last used to finalize it, in everyone's own timezone."
         ),
     ),
     (

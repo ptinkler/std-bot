@@ -1,10 +1,12 @@
 """Persistence of open polls."""
 
 import json
+from datetime import time
 
 from std_bot.database.engine import open_session
 from std_bot.database.tables import PollRow
 from std_bot.domain.poll import PollData
+from std_bot.domain.start_time import StartTime
 from std_bot.storage.polls import delete_poll, load_polls, save_poll
 from tests.factories import make_poll
 
@@ -17,6 +19,8 @@ def _poll() -> PollData:
         allow_cannot_attend=False,
         expected_respondent_ids=[10, 11, 12],
         mention_role_id=55,
+        recurring_id=4,
+        usual_start=StartTime(time(19, 0), "Europe/London"),
         closed=True,
         scheduled={1: 1234},
         answered_msg_id=888,

@@ -67,4 +67,4 @@ def test_the_boolean_migration_keeps_existing_values(db_path: Path) -> None:
         assert connection.execute("SELECT allow_cannot_attend FROM recurring_polls").fetchone() == (0,)
     columns = inspect(create_engine(f"sqlite:///{db_path}")).get_columns("recurring_polls")
     assert isinstance(next(c["type"] for c in columns if c["name"] == "allow_cannot_attend"), sa.Boolean)
-    command.downgrade(_config(), "-1")
+    command.downgrade(_config(), PREVIOUS_HEAD)
