@@ -21,6 +21,8 @@ The bot sees who is in a server and which roles they have, to work out who is ex
 
 The bot makes regular copies of its database and keeps only the newest ones (by default one a day, seven in total). When your data is erased, it is erased from these copies too.
 
+The operator may also back up the whole server the bot runs on, to recover from a disaster. Those backups cannot be edited, so data erased from the bot stays in them until they expire. For the copy run by this project's author they are encrypted and expire after at most seven months. They are only used to rebuild the server; if that ever brings erased data back, it can be erased again in the same way.
+
 ## Who it is shared with
 
 Nobody. Polls are shown in your Discord server, where its members can see your votes, and Discord handles them under [its own privacy policy](https://discord.com/privacy). The data is not sold, used for advertising or analysed.
@@ -28,7 +30,7 @@ Nobody. Polls are shown in your Discord server, where its members can see your v
 ## Changing or deleting your data
 
 - **Change** a vote by pressing its button again. Change your timezone the next time you finalize a poll.
-- **Delete everything** with `/std` → **Forget Me** in Discord. It takes effect immediately, in every server.
+- **Delete everything** with `/std` → **Forget Me** in Discord. It takes effect immediately, in every server, except in the whole-server backups described above.
 - **Leaving a server** erases your data for that server. If you share no other server with the bot, everything is erased.
 - **Removing the bot** from a server erases everything about that server.
 

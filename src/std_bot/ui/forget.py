@@ -26,9 +26,10 @@ FORGET_PROMPT = (
     "• your votes and 🚫 marks\n"
     "• your place on lists of expected people, so polls stop waiting for you\n"
     "• you as the creator of your polls, so only server admins can manage them\n"
-    "-# This cannot be undone. If a weekly poll expects everyone in a role you have, its next poll adds you again."
+    "-# This cannot be undone. If a weekly poll expects everyone in a role you have, its next poll adds you again. "
+    "Backups of the whole server, if the operator makes any, expire on their own: see the privacy policy."
 )
-DONE = "✅ Everything the bot stored about you is deleted."
+DONE = "✅ The bot has deleted everything it stored about you."
 BACKUPS_FAILED = (
     "⚠️ Your data is deleted, but {count} backup(s) could not be changed. Please tell whoever runs the bot, "
     "so they can remove them."
