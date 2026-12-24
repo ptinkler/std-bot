@@ -32,7 +32,7 @@ HELP_FIELDS = (
         (
             "Both poll types can offer a **Can't make any** button (toggle it on/off when creating).\n"
             "Ticking it counts as responding, so expected respondents who genuinely can't "
-            "attend won't be reminded."
+            "attend won't be reminded. Pressing it again brings back the dates you had ticked."
         ),
     ),
     (

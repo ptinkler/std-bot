@@ -35,7 +35,7 @@ async def test_names_drop_off_as_people_answer(bot: StdBot, monkeypatch: pytest.
     assert "<@10>" not in content
     message.delete.assert_not_awaited()
 
-    await PollView(bot, poll).actions.cannot_attend.callback(make_interaction(11))
+    await PollView(bot, poll).toggle_cannot_attend(make_interaction(11))
     message.delete.assert_awaited_once()
     channel.fetch_message.assert_awaited_with(999)
     assert load_polls()[555].reminder is None

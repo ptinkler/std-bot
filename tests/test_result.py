@@ -66,7 +66,7 @@ async def test_quick_votes_edit_the_message_instead_of_posting_again(
 async def test_everyone_unavailable_is_announced_without_a_button(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
     """A "can't make any" tick counts as an answer, but leaves nothing to finalise."""
     poll, channel = _track(bot, monkeypatch, cannot_attend={10})
-    await PollView(bot, poll).actions.cannot_attend.callback(make_interaction(11))
+    await PollView(bot, poll).toggle_cannot_attend(make_interaction(11))
     assert "No date works for anyone." in channel.send.await_args.args[0]
     assert "view" not in channel.send.await_args.kwargs
 

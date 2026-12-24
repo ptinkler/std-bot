@@ -60,19 +60,18 @@ def date_text(poll: PollData, index: int, *, numbered: bool = False) -> str:
     return f"{line}\n{mention_limited(voters, names_shown(poll)) if voters else '*no votes yet*'}"
 
 
+def cannot_attend_text(poll: PollData) -> str:
+    """Return the "can't make any" line, and who ticked it."""
+    title = "🚫 Can't make any of these"
+    return f"{title}\n{mention_limited(sorted(poll.cannot_attend), names_shown(poll))}" if poll.cannot_attend else title
+
+
 def status_text(poll: PollData) -> str:
-    """Return who cannot make any date and who has not answered; empty if there is nothing to say."""
-    limit = names_shown(poll)
-    lines: list[str] = []
-    if poll.cannot_attend:
-        names = mention_limited(sorted(poll.cannot_attend), limit)
-        lines.append(f"🚫 **Can't make any ({len(poll.cannot_attend)}):** {names}")
+    """Return who has not answered yet; empty if nobody in particular is expected."""
     pending = poll.pending()
     if pending:
-        lines.append(f"⏳ **Waiting on:** {mention_limited(pending, limit)}")
-    elif poll.expected_respondent_ids:
-        lines.append("✅ **Everyone expected has responded.**")
-    return "\n".join(lines)
+        return f"⏳ **Waiting on:** {mention_limited(pending, names_shown(poll))}"
+    return "✅ **Everyone expected has responded.**" if poll.expected_respondent_ids else ""
 
 
 def hint_text(poll: PollData) -> str:

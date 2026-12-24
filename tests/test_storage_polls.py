@@ -16,6 +16,7 @@ def _poll() -> PollData:
         description="bring snacks",
         votes={0: {10, 11}, 1: set()},
         cannot_attend={12},
+        set_aside={12: [0, 1]},
         allow_cannot_attend=False,
         expected_respondent_ids=[10, 11, 12],
         mention_role_id=55,

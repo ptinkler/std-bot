@@ -44,3 +44,12 @@ def test_every_offered_timezone_is_a_valid_iana_key() -> None:
     for key, label in TIMEZONES:
         ZoneInfo(key)
         assert label
+
+
+def test_picking_a_date_after_all_is_a_fresh_answer() -> None:
+    """Voting replaces "can't make any", so the old dates do not come back later."""
+    poll = make_poll(votes={0: {10}, 1: set()})
+    poll.toggle_cannot_attend(10)
+    poll.toggle_vote(1, 10)
+    assert poll.votes == {0: set(), 1: {10}}
+    assert poll.set_aside == {}
