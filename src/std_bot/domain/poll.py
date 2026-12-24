@@ -34,6 +34,7 @@ class PollData:
         dates: Candidate dates as unix timestamps (midnight UTC).
         votes: Date index to the users who can attend that date.
         cannot_attend: Users who ticked "can't make any".
+        set_aside: The date indexes each of those users had voted for before, to restore if they untick it.
         allow_cannot_attend: Whether the "can't make any" option is offered.
         expected_respondent_ids: Users who are expected to respond.
         mention_role_id: Role the poll message pings, if any.
@@ -54,6 +55,7 @@ class PollData:
     dates: list[int]
     votes: dict[int, set[int]] = field(default_factory=dict)
     cannot_attend: set[int] = field(default_factory=set)
+    set_aside: dict[int, list[int]] = field(default_factory=dict)
     allow_cannot_attend: bool = True
     expected_respondent_ids: list[int] = field(default_factory=list)
     mention_role_id: int | None = None
@@ -118,18 +120,22 @@ class PollData:
             return False
         voters.add(user_id)
         self.cannot_attend.discard(user_id)
+        self.set_aside.pop(user_id, None)
         return True
 
     def toggle_cannot_attend(self, user_id: int) -> bool:
-        """Add or remove a user's "can't make any" mark; adding clears their date votes.
+        """Add or remove a user's "can't make any" mark; adding clears their date votes, removing restores them.
 
         Returns:
             True if the mark was added, False if it was removed.
         """
         if user_id in self.cannot_attend:
             self.cannot_attend.discard(user_id)
+            for index in self.set_aside.pop(user_id, []):
+                self.votes.setdefault(index, set()).add(user_id)
             return False
         self.cannot_attend.add(user_id)
+        self.set_aside[user_id] = [index for index, voters in self.votes.items() if user_id in voters]
         for voters in self.votes.values():
             voters.discard(user_id)
         return True

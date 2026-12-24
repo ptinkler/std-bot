@@ -44,6 +44,7 @@ class PollRecord(_PollCore):
     answered_msg_id: int | None
     answered_by: int | None
     reminder: ReminderRecord | None
+    set_aside: dict[str, list[int]]
 
 
 class StoredPoll(_PollCore, total=False):
@@ -61,6 +62,7 @@ class StoredPoll(_PollCore, total=False):
     answered_msg_id: int | None
     answered_by: int | None
     reminder: ReminderRecord | None
+    set_aside: dict[str, list[int]]
 
 
 def _encode_reminder(reminder: Reminder | None) -> ReminderRecord | None:
@@ -90,6 +92,7 @@ def _encode(poll: PollData) -> str:
         answered_msg_id=poll.answered_msg_id,
         answered_by=poll.answered_by,
         reminder=_encode_reminder(poll.reminder),
+        set_aside={str(user_id): indexes for user_id, indexes in poll.set_aside.items()},
     )
     return json.dumps(record)
 
@@ -116,6 +119,7 @@ def _decode(raw: str) -> PollData:
         answered_msg_id=record.get("answered_msg_id"),
         answered_by=record.get("answered_by"),
         reminder=Reminder(**reminder) if reminder else None,
+        set_aside={int(user_id): indexes for user_id, indexes in record.get("set_aside", {}).items()},
     )
 
 

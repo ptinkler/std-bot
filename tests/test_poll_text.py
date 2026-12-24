@@ -23,10 +23,10 @@ def test_only_dates_everyone_can_make_are_green() -> None:
     assert date_text(poll, 1, numbered=True) == "🟢 **2.** Tuesday, <t:1129600:D> — **1/1**\n<@10>"
 
 
-def test_status_says_who_is_missing_and_who_cannot_come() -> None:
+def test_status_says_who_is_missing() -> None:
     """The waiting line turns into a tick once everyone has answered; without expected people there is none."""
     poll = make_poll(cannot_attend={11}, expected_respondent_ids=[11, 12])
-    assert status_text(poll) == "🚫 **Can't make any (1):** <@11>\n⏳ **Waiting on:** <@12>"
+    assert status_text(poll) == "⏳ **Waiting on:** <@12>"
     poll.cannot_attend.add(12)
     assert "Everyone expected has responded" in status_text(poll)
     assert not status_text(make_poll())
