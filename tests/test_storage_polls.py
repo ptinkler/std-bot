@@ -16,6 +16,7 @@ def _poll() -> PollData:
         cannot_attend={12},
         allow_cannot_attend=False,
         expected_respondent_ids=[10, 11, 12],
+        mention_role_id=55,
         closed=True,
         scheduled={1: 1234},
         answered_msg_id=888,

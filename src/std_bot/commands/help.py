@@ -9,7 +9,8 @@ HELP_FIELDS = (
         (
             "Creates a poll with selectable dates from the next 25 days.\n"
             "Members click dates to toggle availability.\n"
-            "Creator can **Finalize** to pick a date and schedule a Discord event, or **Cancel** to remove the poll."
+            "Creator can **Finalize** to pick a date and schedule a Discord event, "
+            "or cancel the poll from **/std → Manage Polls**."
         ),
     ),
     (
@@ -34,11 +35,11 @@ HELP_FIELDS = (
         ),
     ),
     (
-        "/std → Manage Recurring Polls",
+        "/std → Manage Polls",
         (
-            "Lists all recurring polls in this server.\n"
+            "Lists the recurring polls and open polls in this server.\n"
             "Poll creator or server admins can **edit** the name, day, time, mention role, "
-            "expected respondents, and the can't-make-any option, or **cancel** a recurring poll."
+            "expected respondents, and the can't-make-any option, or **cancel** a recurring or open poll."
         ),
     ),
 )

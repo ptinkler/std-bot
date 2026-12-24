@@ -1,10 +1,11 @@
-"""The first screen of /std: one-time, recurring, or manage recurring polls."""
+"""The first screen of /std: one-time, recurring, or manage polls."""
 
 from typing import Self
 
 import discord
 
 from std_bot.bot import StdBot
+from std_bot.ui.cancel_poll import OpenPollSelect, open_polls_in
 from std_bot.ui.one_time import EventModal
 from std_bot.ui.recurring.manage import ManageRecurringView
 from std_bot.ui.recurring.setup import RecurringSetupModal
@@ -28,13 +29,15 @@ class PollTypeView(discord.ui.View):
         """Start setting up a weekly recurring poll."""
         await interaction.response.send_modal(RecurringSetupModal(self.bot))
 
-    @discord.ui.button(label="Manage Recurring Polls", style=discord.ButtonStyle.danger, row=1)
+    @discord.ui.button(label="Manage Polls", style=discord.ButtonStyle.danger, row=1)
     async def manage(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """List this server's recurring polls."""
+        """List this server's recurring polls and open polls."""
         configs = [config for config in self.bot.state.recurring.values() if config.guild_id == interaction.guild_id]
-        if not configs:
-            await interaction.response.send_message("No recurring polls set up in this server.", ephemeral=True)
+        polls = open_polls_in(self.bot, interaction.guild_id)
+        if not configs and not polls:
+            await interaction.response.send_message("No recurring or open polls in this server.", ephemeral=True)
             return
-        await interaction.response.send_message(
-            "Manage recurring polls:", view=ManageRecurringView(self.bot, configs), ephemeral=True
-        )
+        view = ManageRecurringView(self.bot, configs) if configs else discord.ui.View(timeout=120)
+        if polls:
+            view.add_item(OpenPollSelect(self.bot, polls))
+        await interaction.response.send_message("Manage polls:", view=view, ephemeral=True)

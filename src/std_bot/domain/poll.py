@@ -19,6 +19,7 @@ class PollData:
         cannot_attend: Users who ticked "can't make any".
         allow_cannot_attend: Whether the "can't make any" option is offered.
         expected_respondent_ids: Users who are expected to respond.
+        mention_role_id: Role the poll message pings, if any.
         closed: Whether voting ended because the next weekly poll was posted.
         scheduled: Date index to the start (unix timestamp) of the event created for it.
         answered_msg_id: Message announcing that everyone expected has answered, once posted.
@@ -35,6 +36,7 @@ class PollData:
     cannot_attend: set[int] = field(default_factory=set)
     allow_cannot_attend: bool = True
     expected_respondent_ids: list[int] = field(default_factory=list)
+    mention_role_id: int | None = None
     closed: bool = False
     scheduled: dict[int, int] = field(default_factory=dict)
     answered_msg_id: int | None = None

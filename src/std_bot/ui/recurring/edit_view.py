@@ -44,10 +44,8 @@ class RecurringEditView(RecurringOptionsView):
         )
         poll.allow_cannot_attend = self.config.allow_cannot_attend
         save_poll(msg_id, poll)
-        channel = guild.get_channel(self.config.channel_id) if guild else None
-        if isinstance(channel, discord.abc.Messageable):
-            await refresh_poll_message(self.bot, channel, msg_id, poll)
-            await update_answered(self.bot, poll, msg_id)
+        await refresh_poll_message(self.bot, msg_id, poll)
+        await update_answered(self.bot, poll, msg_id)
 
     async def commit(self, interaction: discord.Interaction) -> None:
         """Save the options, update the open poll and confirm."""

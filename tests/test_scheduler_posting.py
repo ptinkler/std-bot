@@ -10,7 +10,6 @@ from std_bot.bot import StdBot
 from std_bot.scheduler.posting import post_recurring_poll
 from std_bot.storage.polls import load_polls, save_poll
 from std_bot.storage.recurring import load_recurring, save_recurring
-from std_bot.ui.result import FinalizeView
 from tests.factories import make_channel, make_draft, make_guild, make_poll, serve_guild
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
@@ -29,7 +28,7 @@ async def test_posting_a_recurring_poll_saves_and_tracks_it(bot: StdBot, monkeyp
     await post_recurring_poll(bot, config, "2026-W47", NOW)
 
     channel.send.assert_awaited_once()
-    assert channel.send.await_args.kwargs["content"] == "<@&55>"
+    assert channel.send.await_args.kwargs["view"].poll.mention_role_id == 55
     poll = bot.state.polls[777]
     assert len(poll.dates) == 7
     assert poll.expected_respondent_ids == [10, 11]
@@ -60,7 +59,7 @@ async def test_posting_closes_the_previous_poll(
     assert sorted(load_polls()) == ([777, 778] if kept else [778])
     assert old_poll.closed
     old_message.edit.assert_awaited_once()
-    assert isinstance(old_message.edit.await_args.kwargs["view"], FinalizeView) is kept
+    assert old_message.edit.await_args.kwargs["view"].is_dispatchable() is kept
 
 
 async def test_posting_does_nothing_when_the_channel_is_gone(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:

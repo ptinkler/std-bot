@@ -76,7 +76,7 @@ async def test_finalizing_creates_an_external_event_and_closes_the_poll(
     assert bot.state.polls == {}
     assert load_polls() == {}
     channel.fetch_message.return_value.edit.assert_awaited_once()
-    assert channel.fetch_message.return_value.edit.await_args.kwargs["view"] is None
+    assert not channel.fetch_message.return_value.edit.await_args.kwargs["view"].is_dispatchable()
     interaction.followup.send.assert_awaited_once()
 
 
@@ -126,4 +126,5 @@ async def test_another_winning_date_keeps_the_poll_until_it_is_past(
     assert (555 in bot.state.polls) is kept
     assert (555 in load_polls()) is kept
     view = channel.fetch_message.return_value.edit.await_args.kwargs["view"]
-    assert (view.finalize.label if view else None) == ("Schedule another day" if kept else None)
+    labels = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
+    assert labels == (["Schedule another day"] if kept else [])

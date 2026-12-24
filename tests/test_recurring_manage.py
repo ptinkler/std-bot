@@ -16,7 +16,7 @@ async def test_manage_lists_only_this_servers_recurring_polls(bot: StdBot) -> No
     """With none in the server the user is told; otherwise the list view opens."""
     interaction = make_interaction()
     await PollTypeView(bot).manage.callback(interaction)
-    assert "No recurring polls" in interaction.response.send_message.await_args.args[0]
+    assert "No recurring or open polls" in interaction.response.send_message.await_args.args[0]
 
     mine = save_recurring(make_draft(guild_id=2))
     other = save_recurring(make_draft(guild_id=99))

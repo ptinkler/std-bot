@@ -13,6 +13,7 @@ from std_bot.domain.schedule import iso_week
 from std_bot.scheduler.expiry import expire_polls
 from std_bot.scheduler.posting import post_recurring_poll
 from std_bot.scheduler.reminders import send_reminders
+from std_bot.ui.publish import upgrade_open_polls
 
 log = logging.getLogger(__name__)
 
@@ -70,3 +71,4 @@ class RecurringScheduler:
     @_tick.before_loop
     async def _wait_until_connected(self) -> None:
         await self._bot.wait_until_ready()
+        await upgrade_open_polls(self._bot)
