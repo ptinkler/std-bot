@@ -33,7 +33,7 @@ def test_poll_dates_use_the_usual_start_as_one_full_timestamp() -> None:
     date = int(datetime(2026, 12, 28, tzinfo=UTC).timestamp())
     poll = make_poll(dates=[date], votes={0: {10}}, usual_start=StartTime(time(19, 0), "Europe/London"))
     markup = f"<t:{date + 19 * 3600}:F>"
-    assert date_text(poll, 0) == f"🟢 {markup}\n<@10>"
+    assert date_text(poll, 0) == f"{markup}\n<@10>"
     assert markup in describe_result(poll)
     assert "times are the usual start" in hint_text(poll)
     assert "usual start" not in hint_text(make_poll())

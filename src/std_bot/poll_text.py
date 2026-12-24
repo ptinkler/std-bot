@@ -48,13 +48,14 @@ def vote_count(poll: PollData, index: int) -> str:
 
 
 def date_text(poll: PollData, index: int, *, numbered: bool = False) -> str:
-    """Return a date with a mark if it is leading, and who voted for it.
+    """Return a date and who voted for it, marked green once everyone expected can make it.
 
+    No other date is marked: showing which ones are ahead would discourage people from ticking the rest.
     A numbered date also carries its count, because its button only shows the number.
     """
-    mark = "🟢" if index in poll.best_dates() else "▫️"
+    mark = "🟢 " if index in poll.winning_dates() else ""
     day = format_candidate(poll, index)
-    line = f"{mark} **{index + 1}.** {day} — **{vote_count(poll, index)}**" if numbered else f"{mark} {day}"
+    line = f"{mark}**{index + 1}.** {day} — **{vote_count(poll, index)}**" if numbered else f"{mark}{day}"
     voters = sorted(poll.voters(index))
     return f"{line}\n{mention_limited(voters, names_shown(poll)) if voters else '*no votes yet*'}"
 

@@ -13,12 +13,14 @@ def test_the_count_is_out_of_the_expected_people() -> None:
     assert vote_count(make_poll(votes=votes), 0) == "2"
 
 
-def test_leading_dates_are_marked() -> None:
-    """The date with the most votes gets the green mark, and an empty one says so."""
-    poll = make_poll(votes={1: {10}})
-    assert date_text(poll, 0) == "▫️ Monday, <t:1043200:D>\n*no votes yet*"
+def test_only_dates_everyone_can_make_are_green() -> None:
+    """Having the most votes is not enough, and an empty date says so."""
+    poll = make_poll(votes={1: {10}}, expected_respondent_ids=[10, 11])
+    assert date_text(poll, 1) == "Tuesday, <t:1129600:D>\n<@10>"
+    poll.expected_respondent_ids = [10]
+    assert date_text(poll, 0) == "Monday, <t:1043200:D>\n*no votes yet*"
     assert date_text(poll, 1) == "🟢 Tuesday, <t:1129600:D>\n<@10>"
-    assert date_text(poll, 1, numbered=True) == "🟢 **2.** Tuesday, <t:1129600:D> — **1**\n<@10>"
+    assert date_text(poll, 1, numbered=True) == "🟢 **2.** Tuesday, <t:1129600:D> — **1/1**\n<@10>"
 
 
 def test_status_says_who_is_missing_and_who_cannot_come() -> None:

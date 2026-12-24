@@ -38,7 +38,7 @@ def answered_text(poll: PollData) -> str:
         return f"✅ **{poll.event_name}** is on {describe_scheduled(poll)}"
     pending = poll.pending()
     if pending:
-        return f"⏳ **{poll.event_name}** is waiting on {mention_users(pending)} again.\n{describe_result(poll)}"
+        return f"⏳ **{poll.event_name}** is waiting on {mention_users(pending)} again."
     text = f"🎉 Everyone's answered **{poll.event_name}**!\n{describe_result(poll)}"
     if poll.answered_by is not None and poll.best_dates():
         text += f"\n<@{poll.answered_by}> you were last, so pick a date!"
