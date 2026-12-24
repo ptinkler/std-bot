@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from discord.ext import tasks
 
 from std_bot.bot import StdBot
+from std_bot.departures import catch_up_on_departures
 from std_bot.domain.recurring import RecurringPollConfig
 from std_bot.domain.schedule import iso_week
 from std_bot.scheduler.expiry import expire_polls
@@ -72,3 +73,8 @@ class RecurringScheduler:
     async def _wait_until_connected(self) -> None:
         await self._bot.wait_until_ready()
         await upgrade_open_polls(self._bot)
+        try:
+            await catch_up_on_departures(self._bot)
+        except Exception:
+            # Polls must keep running even if this fails; it is tried again at the next start.
+            log.exception("error catching up on departures")

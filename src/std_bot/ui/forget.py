@@ -10,6 +10,7 @@ import discord
 from std_bot.backup.erase import erase_from_backups
 from std_bot.backup.settings import backup_dir
 from std_bot.bot import StdBot
+from std_bot.config import PRIVACY_POLICY_URL
 from std_bot.database.engine import get_engine
 from std_bot.domain.poll import PollData
 from std_bot.storage.erasure import erase_member
@@ -43,16 +44,21 @@ async def _redraw(bot: StdBot, msg_id: int, poll: PollData) -> None:
         await show_result(bot, poll, msg_id)
 
 
-async def forget_member(bot: StdBot, user_id: int) -> int:
-    """Erase a member from memory, the database, the backups and the poll messages.
+async def forget_member(bot: StdBot, user_id: int, *, guild_id: int | None = None) -> int:
+    """Erase a member from memory, the database, the backups and the poll messages, in one server or everywhere.
 
     Returns:
         How many backups could not be changed.
     """
-    changed = {msg_id: poll for msg_id, poll in bot.state.polls.items() if poll.forget(user_id)}
+    changed = {
+        msg_id: poll
+        for msg_id, poll in bot.state.polls.items()
+        if guild_id in {None, poll.guild_id} and poll.forget(user_id)
+    }
     for config in bot.state.recurring.values():
-        config.forget(user_id)
-    erase = partial(erase_member, user_id=user_id)
+        if guild_id in {None, config.guild_id}:
+            config.forget(user_id)
+    erase = partial(erase_member, user_id=user_id, guild_id=guild_id)
     erase(get_engine())
     failed = await asyncio.to_thread(erase_from_backups, backup_dir(), erase)
     log.info("member data erased, polls changed=%d backups failed=%d", len(changed), failed)
@@ -68,6 +74,7 @@ class ForgetView(discord.ui.View):
         """Create the view."""
         super().__init__(timeout=120)
         self.bot = bot
+        self.add_item(discord.ui.Button(label="Privacy Policy", url=PRIVACY_POLICY_URL))
 
     @discord.ui.button(label="Delete My Data", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:

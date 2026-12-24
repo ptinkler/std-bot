@@ -1,5 +1,7 @@
 """What each member last entered when finalising, to fill the form in for them next time."""
 
+from sqlalchemy import select
+
 from std_bot.database.engine import open_session
 from std_bot.database.tables import MemberPreferenceRow
 from std_bot.domain.start_time import StartTime
@@ -17,3 +19,9 @@ def save_member_start(user_id: int, start: StartTime) -> None:
     with open_session() as session:
         session.merge(MemberPreferenceRow(user_id=user_id, start_time=start.text, timezone=start.zone))
         session.commit()
+
+
+def members_with_settings() -> list[int]:
+    """Return the ids of the members whose start time and timezone are stored."""
+    with open_session() as session:
+        return list(session.scalars(select(MemberPreferenceRow.user_id)))

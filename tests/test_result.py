@@ -14,7 +14,7 @@ from std_bot.scheduler.expiry import expire_polls
 from std_bot.storage.polls import load_polls, save_poll
 from std_bot.ui.poll_view import PollView
 from std_bot.ui.result import FinalizeButton, FinalizeView, start_finalizing
-from tests.factories import make_channel, make_guild, make_interaction, make_poll, serve_guild
+from tests.factories import layout_text, make_channel, make_guild, make_interaction, make_poll, serve_guild
 
 ANSWERED_ID = 888
 
@@ -127,8 +127,13 @@ async def test_closed_polls_expire_when_their_dates_are_over(bot: StdBot, monkey
     assert "Works for everyone" in edits[1].kwargs["content"]
 
 
-async def test_open_polls_do_not_expire(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only polls that ended are retired."""
-    _track(bot, monkeypatch)
-    await expire_polls(bot, datetime(2030, 1, 1, tzinfo=UTC))
+async def test_an_open_poll_closes_when_its_dates_are_over(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A one-time poll nobody finalised is not kept forever; its message shows the result."""
+    _poll, channel = _track(bot, monkeypatch, votes={0: {10}})
+    await expire_polls(bot, datetime(1970, 1, 1, tzinfo=UTC))
     assert 555 in bot.state.polls
+    await expire_polls(bot, datetime(2030, 1, 1, tzinfo=UTC))
+    assert load_polls() == {}
+    view = channel.fetch_message.return_value.edit.await_args.kwargs["view"]
+    assert "Poll Closed" in layout_text(view)
+    assert not view.is_dispatchable()

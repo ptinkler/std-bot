@@ -5,6 +5,8 @@ from pathlib import Path
 
 DEFAULT_DB_PATH = "/data/polls.db"
 
+PRIVACY_POLICY_URL = "https://github.com/ptinkler/std-bot/blob/main/PRIVACY.md"
+
 
 class MissingTokenError(RuntimeError):
     """DISCORD_TOKEN is not set."""

@@ -50,7 +50,11 @@ docker compose logs -f
 
 Polls are stored in a SQLite database. The `./data` directory is mounted to `/data` in the container — without this mount, all polls are lost on restart.
 
-The bot also copies its database by itself: every `BACKUP_INTERVAL_HOURS` a consistent snapshot goes to `backups/` beside the database (`polls-<timestamp>.db`), and all but the newest `BACKUP_KEEP` are deleted. The copy is made with SQLite's `VACUUM INTO`, so it is safe while the bot is running. That guards against a bad migration or a deleted row, not a dead disk, so still copy the data directory elsewhere. To restore: stop the bot, copy a snapshot over `polls.db`, start it.
+The bot also copies its database by itself: every `BACKUP_INTERVAL_HOURS` a consistent snapshot goes to `backups/` beside the database (`polls-<timestamp>.db`), and all but the newest `BACKUP_KEEP` are deleted. The copy is made with SQLite's `VACUUM INTO`, so it is safe while the bot is running. That guards against a bad migration or a deleted row, not a dead disk, so still copy the data directory elsewhere. Copies you make yourself are not covered when a member's data is erased. To restore: stop the bot, copy a snapshot over `polls.db`, start it.
+
+## Privacy
+
+What the bot stores and how members delete it is in [PRIVACY.md](PRIVACY.md). Discord requires a link to a privacy policy in the Developer Portal, and encryption of stored data. The bot does not encrypt its database, so keep the data directory on an encrypted disk.
 
 ## Local development
 
