@@ -5,10 +5,11 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from sqlalchemy import Engine, NullPool, create_engine
+from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from std_bot.backup.files import list_backups
+from std_bot.database.engine import make_file_engine
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ def erase_from_backups(directory: Path, erase: Callable[[Engine], None]) -> int:
     """
     failed = 0
     for path in list_backups(directory):
-        engine = create_engine(f"sqlite:///{path}", poolclass=NullPool)
+        engine = make_file_engine(path)
         try:
             times = path.stat()
             erase(engine)

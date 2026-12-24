@@ -7,6 +7,7 @@ dependencies = [
     "discord-py==2.7.1",
     "python-dotenv>=1.2.4",
     "sqlalchemy>=2.0.58",
+    "sqlcipher3>=0.7.0",
 ]
 
 [dependency-groups]

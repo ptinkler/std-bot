@@ -40,7 +40,7 @@ You may have further rights under the law where you live, such as getting a copy
 
 ## Security
 
-Access to the database is limited to the operator. If your data is ever exposed, the operator will tell you and Discord where that is required.
+The database and its backups are encrypted when the operator sets a key, as this project's author does. Access to them is limited to the operator. If your data is ever exposed, the operator will tell you and Discord where that is required.
 
 ## Contact
 

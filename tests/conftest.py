@@ -14,6 +14,7 @@ from std_bot.database.tables import Base
 def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Point the bot at an empty database that lives only for the test."""
     monkeypatch.setenv("DB_PATH", str(tmp_path / "polls.db"))
+    monkeypatch.delenv("DB_KEY", raising=False)
     get_engine.cache_clear()
     Base.metadata.create_all(get_engine())
     yield

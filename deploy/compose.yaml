@@ -9,6 +9,7 @@
 #   DISCORD_TOKEN       the bot's Discord token (a secret)
 #   STD_BOT_UID/GID     user the bot runs as; must own STD_BOT_DATA_DIR
 #   STD_BOT_DATA_DIR    host folder holding polls.db
+#   STD_BOT_DB_KEY      key the database is encrypted with (a secret; see the README). Lost key = lost data
 #   STD_BOT_VERSION     image tag (default latest)
 
 services:
@@ -20,6 +21,7 @@ services:
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN:?set DISCORD_TOKEN}
       DB_PATH: /data/polls.db
+      DB_KEY: ${STD_BOT_DB_KEY:-}
     volumes:
       - ${STD_BOT_DATA_DIR:?set STD_BOT_DATA_DIR}:/data
     cap_drop:
