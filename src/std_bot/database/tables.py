@@ -40,3 +40,15 @@ class RecurringPollRow(Base):
     allow_cannot_attend: Mapped[bool] = mapped_column(default=True)
     reminder_days_before: Mapped[int] = mapped_column(default=1)
     last_reminded_week: Mapped[str | None] = mapped_column(String)
+    usual_start_time: Mapped[str | None] = mapped_column(String)
+    usual_start_zone: Mapped[str | None] = mapped_column(String)
+
+
+class MemberPreferenceRow(Base):
+    """The start time ("HH:MM") and timezone a member last used when finalising."""
+
+    __tablename__ = "member_preferences"
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    start_time: Mapped[str] = mapped_column(String)
+    timezone: Mapped[str] = mapped_column(String)

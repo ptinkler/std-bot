@@ -11,7 +11,7 @@ from std_bot.commands.register import register_commands
 from std_bot.config import MissingTokenError, discord_token
 from std_bot.restore import restore_state
 from std_bot.storage.polls import save_poll
-from std_bot.storage.recurring import save_recurring
+from std_bot.storage.recurring import mark_posted, save_recurring
 from std_bot.ui.result import FinalizeView, ResultView
 from tests.factories import make_draft, make_poll
 
@@ -22,13 +22,15 @@ async def test_restore_tracks_stored_polls_and_reattaches_their_buttons(
     """Open polls and recurring configs come back into memory after a restart."""
     save_poll(555, make_poll())
     config = save_recurring(make_draft())
+    mark_posted(config.id, "2026-W47", 555)
     add_view = MagicMock()
     monkeypatch.setattr(bot, "add_view", add_view)
 
     restore_state(bot)
 
     assert list(bot.state.polls) == [555]
-    assert bot.state.recurring == {config.id: config}
+    assert list(bot.state.recurring) == [config.id]
+    assert bot.state.polls[555].recurring_id == config.id
     add_view.assert_called_once()
     assert add_view.call_args.kwargs["message_id"] == 555
 

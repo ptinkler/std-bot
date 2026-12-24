@@ -4,11 +4,11 @@ from collections.abc import Iterable
 
 from std_bot.domain.poll import PollData
 from std_bot.formatting import mention_users, person_count
-from std_bot.timestamps import format_day
+from std_bot.timestamps import format_candidate
 
 
 def _labels(poll: PollData, indexes: Iterable[int]) -> str:
-    return ", ".join(f"**{format_day(poll.dates[index])}**" for index in indexes)
+    return ", ".join(f"**{format_candidate(poll, index)}**" for index in indexes)
 
 
 def describe_result(poll: PollData) -> str:

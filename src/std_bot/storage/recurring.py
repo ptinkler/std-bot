@@ -7,6 +7,7 @@ from sqlalchemy import select
 from std_bot.database.engine import open_session
 from std_bot.database.tables import RecurringPollRow
 from std_bot.domain.recurring import RecurringPollConfig, RecurringPollDraft
+from std_bot.domain.start_time import StartTime
 
 
 def _write_editable_fields(row: RecurringPollRow, draft: RecurringPollDraft) -> None:
@@ -43,6 +44,7 @@ def _config_from_row(row: RecurringPollRow) -> RecurringPollConfig:
         allow_cannot_attend=row.allow_cannot_attend,
         reminder_days_before=row.reminder_days_before,
         last_reminded_week=row.last_reminded_week,
+        usual_start=StartTime.from_text(row.usual_start_time, row.usual_start_zone),
     )
 
 
@@ -86,6 +88,16 @@ def mark_reminded(config_id: int, week: str) -> None:
         row = session.get(RecurringPollRow, config_id)
         if row:
             row.last_reminded_week = week
+            session.commit()
+
+
+def save_usual_start(config_id: int, start: StartTime) -> None:
+    """Record the start time of the event last scheduled from a recurring poll."""
+    with open_session() as session:
+        row = session.get(RecurringPollRow, config_id)
+        if row:
+            row.usual_start_time = start.text
+            row.usual_start_zone = start.zone
             session.commit()
 
 

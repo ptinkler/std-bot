@@ -11,6 +11,14 @@ from std_bot.ui.result import FinalizeView, ResultView
 log = logging.getLogger(__name__)
 
 
+def _link_polls_to_their_config(bot: StdBot) -> None:
+    """Fill in which recurring poll posted an open poll, for polls stored before that was recorded."""
+    for config in bot.state.recurring.values():
+        poll = bot.state.polls.get(config.last_poll_msg_id) if config.last_poll_msg_id is not None else None
+        if poll is not None:
+            poll.recurring_id = config.id
+
+
 def restore_state(bot: StdBot) -> None:
     """Track every stored poll and recurring config, and re-attach the buttons of their messages."""
     bot.state.polls.update(load_polls())
@@ -21,4 +29,5 @@ def restore_state(bot: StdBot) -> None:
             bot.add_view(FinalizeView(bot, poll, msg_id), message_id=poll.answered_msg_id)
     log.info("restored %d active poll(s)", len(bot.state.polls))
     bot.state.recurring.update(load_recurring())
+    _link_polls_to_their_config(bot)
     log.info("restored %d recurring poll config(s)", len(bot.state.recurring))

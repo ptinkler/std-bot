@@ -1,4 +1,4 @@
-"""Step 5: create the Discord scheduled event and record it on the poll."""
+"""Step 3: create the Discord scheduled event and record it on the poll."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -7,9 +7,12 @@ import discord
 
 from std_bot.domain.poll import PollData
 from std_bot.domain.schedule import is_past
+from std_bot.domain.start_time import StartTime
 from std_bot.polls.lifecycle import untrack_poll
 from std_bot.storage.polls import save_poll
-from std_bot.ui.finalize.context import FinalizeContext
+from std_bot.storage.preferences import save_member_start
+from std_bot.storage.recurring import save_usual_start
+from std_bot.ui.finalize.context import EventChoice, FinalizeContext
 
 log = logging.getLogger(__name__)
 
@@ -54,29 +57,34 @@ def _record_event(context: FinalizeContext, date_index: int, event_ts: int) -> N
         untrack_poll(context.bot.state, context.msg_id)
 
 
-async def finalize_poll(
-    context: FinalizeContext,
-    interaction: discord.Interaction,
-    date_index: int,
-    event_ts: int,
-    voice_channel: discord.abc.Snowflake | None,
-) -> None:
-    """Create the scheduled event for date number `date_index` and show it on the poll's messages."""
+def _remember_start(context: FinalizeContext, user_id: int, start: StartTime) -> None:
+    """Keep the start time for this member's next form and for the recurring poll's next dates."""
+    save_member_start(user_id, start)
+    config = context.bot.state.recurring.get(context.poll.recurring_id) if context.poll.recurring_id else None
+    if config is not None:
+        config.usual_start = start
+        save_usual_start(config.id, start)
+
+
+async def finalize_poll(context: FinalizeContext, interaction: discord.Interaction, choice: EventChoice) -> None:
+    """Create the chosen scheduled event and show it on the poll's messages."""
     poll = context.poll
     guild = interaction.guild
     if guild is None:
         await interaction.response.send_message("This only works in a server.", ephemeral=True)
         return
-    if date_index in poll.scheduled:
+    if choice.date_index in poll.scheduled:
         await interaction.response.send_message("That date is already scheduled.", ephemeral=True)
         return
+    event_ts = choice.event_ts(poll)
     try:
-        event = await _create_event(guild, poll, event_ts, voice_channel)
+        event = await _create_event(guild, poll, event_ts, choice.voice_channel)
     except discord.HTTPException as error:
         await interaction.response.send_message(f"Failed to create event: {error}", ephemeral=True)
         return
 
-    _record_event(context, date_index, event_ts)
+    _record_event(context, choice.date_index, event_ts)
+    _remember_start(context, interaction.user.id, choice.start)
     log.info("event created: %s", poll.event_name)
     await interaction.response.edit_message(content="✅ Event created!", view=None)
     await interaction.followup.send(f"✅ **{poll.event_name}** scheduled for <t:{event_ts}:F>!\n{event.url}")
