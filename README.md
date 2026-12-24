@@ -30,6 +30,7 @@ docker compose logs -f
 | `STD_BOT_UID` | Yes | — |
 | `STD_BOT_GID` | Yes | — |
 | `STD_BOT_DATA_DIR` | Yes | — |
+| `STD_BOT_DB_KEY` | No | — (not encrypted) |
 | `STD_BOT_VERSION` | No | `latest` |
 
 `STD_BOT_DATA_DIR` is the host folder that holds `polls.db`. It must be owned by `STD_BOT_UID:STD_BOT_GID` and should be on local disk, not a network share.
@@ -40,6 +41,7 @@ docker compose logs -f
 |---|---|---|
 | `DISCORD_TOKEN` | Yes | — |
 | `DB_PATH` | No | `/data/polls.db` |
+| `DB_KEY` | No | — (not encrypted) |
 | `BACKUP_INTERVAL_HOURS` | No | `24` (`0` = off) |
 | `BACKUP_KEEP` | No | `7` |
 | `BACKUP_DIR` | No | `backups/` beside the database |
@@ -54,7 +56,13 @@ The bot also copies its database by itself: every `BACKUP_INTERVAL_HOURS` a cons
 
 ## Privacy
 
-What the bot stores and how members delete it is in [PRIVACY.md](PRIVACY.md). Discord requires a link to a privacy policy in the Developer Portal, and encryption of stored data. The bot does not encrypt its database, so keep the data directory on an encrypted disk.
+What the bot stores and how members delete it is in [PRIVACY.md](PRIVACY.md). Discord requires a link to a privacy policy in the Developer Portal, and encryption of stored data. Set `DB_KEY` for the latter.
+
+## Encryption
+
+Set `DB_KEY` to encrypt the database and its backups with SQLCipher. Make a key with `openssl rand -hex 32` and keep a copy in a password manager: without it the data cannot be recovered. An existing database and its backups are encrypted at the next start. This protects a copy of the files, not a server that is taken together with its key.
+
+To open an encrypted database by hand, use `sqlcipher` and enter `PRAGMA key = "x'<key>'";` first.
 
 ## Local development
 
