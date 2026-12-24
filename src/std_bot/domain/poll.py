@@ -1,7 +1,7 @@
 """An availability poll and its voting rules."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from std_bot.domain.start_time import StartTime
 
@@ -138,4 +138,26 @@ class PollData:
         self.set_aside[user_id] = [index for index, voters in self.votes.items() if user_id in voters]
         for voters in self.votes.values():
             voters.discard(user_id)
+        return True
+
+    def forget(self, user_id: int) -> bool:
+        """Remove a user's answers and any note of them having answered or been reminded.
+
+        Who is expected and who created the poll are the organiser's settings, so they stay.
+
+        Returns:
+            True if anything was removed.
+        """
+        reminded = self.reminder is not None and user_id in self.reminder.user_ids
+        if user_id not in self.responded_users() and self.answered_by != user_id and not reminded:
+            return False
+        for voters in self.votes.values():
+            voters.discard(user_id)
+        self.cannot_attend.discard(user_id)
+        self.set_aside.pop(user_id, None)
+        if self.answered_by == user_id:
+            self.answered_by = None
+        if self.reminder is not None:
+            others = [other for other in self.reminder.user_ids if other != user_id]
+            self.reminder = replace(self.reminder, user_ids=others)
         return True

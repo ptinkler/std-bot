@@ -1,4 +1,4 @@
-"""The first screen of /std: one-time, recurring, or manage polls."""
+"""The first screen of /std: one-time, recurring, manage polls, or forget me."""
 
 from typing import Self
 
@@ -6,6 +6,7 @@ import discord
 
 from std_bot.bot import StdBot
 from std_bot.ui.cancel_poll import OpenPollSelect, open_polls_in
+from std_bot.ui.forget import FORGET_PROMPT, ForgetView
 from std_bot.ui.one_time import EventModal
 from std_bot.ui.recurring.manage import ManageRecurringView
 from std_bot.ui.recurring.setup import RecurringSetupModal
@@ -41,3 +42,8 @@ class PollTypeView(discord.ui.View):
         if polls:
             view.add_item(OpenPollSelect(self.bot, polls))
         await interaction.response.send_message("Manage polls:", view=view, ephemeral=True)
+
+    @discord.ui.button(label="Forget Me", style=discord.ButtonStyle.secondary, row=2)
+    async def forget(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
+        """Explain what would be deleted about the user, and ask to confirm."""
+        await interaction.response.send_message(FORGET_PROMPT, view=ForgetView(self.bot), ephemeral=True)

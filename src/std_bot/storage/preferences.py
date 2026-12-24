@@ -17,3 +17,12 @@ def save_member_start(user_id: int, start: StartTime) -> None:
     with open_session() as session:
         session.merge(MemberPreferenceRow(user_id=user_id, start_time=start.text, timezone=start.zone))
         session.commit()
+
+
+def delete_member_start(user_id: int) -> None:
+    """Forget a member's start time and timezone; does nothing if none are stored."""
+    with open_session() as session:
+        row = session.get(MemberPreferenceRow, user_id)
+        if row:
+            session.delete(row)
+            session.commit()

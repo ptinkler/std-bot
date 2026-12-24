@@ -43,6 +43,13 @@ HELP_FIELDS = (
             "expected respondents, and the can't-make-any option, or **cancel** a recurring or open poll."
         ),
     ),
+    (
+        "/std → Forget Me",
+        (
+            "Deletes your saved timezone and start time, and your votes on current polls, in every server.\n"
+            "The bot knows you only by your Discord user ID."
+        ),
+    ),
 )
 
 
