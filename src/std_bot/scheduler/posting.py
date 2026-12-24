@@ -1,7 +1,6 @@
 """Posting the weekly poll of a recurring config."""
 
 import logging
-from contextlib import suppress
 from datetime import datetime
 
 import discord
@@ -10,26 +9,28 @@ from std_bot.bot import StdBot
 from std_bot.domain.poll import PollData
 from std_bot.domain.recurring import RecurringPollConfig
 from std_bot.domain.schedule import next_week_dates
-from std_bot.embeds import build_closed_poll_embed
 from std_bot.guilds import resolve_expected_ids
 from std_bot.polls.lifecycle import untrack_poll
+from std_bot.storage.polls import save_poll
 from std_bot.storage.recurring import mark_posted
 from std_bot.ui.publish import publish_poll
+from std_bot.ui.result import show_result
 
 log = logging.getLogger(__name__)
 
 
-async def _close_previous_poll(bot: StdBot, channel: discord.abc.Messageable, config: RecurringPollConfig) -> None:
-    """Replace last week's poll message with a "closed" notice and stop tracking it."""
+async def _close_previous_poll(bot: StdBot, config: RecurringPollConfig) -> None:
+    """End voting on last week's poll and shrink it to its result, which can still be finalised."""
     msg_id = config.last_poll_msg_id
-    if msg_id is None:
+    poll = bot.state.polls.get(msg_id) if msg_id is not None else None
+    if msg_id is None or poll is None:
         return
-    old_poll = untrack_poll(bot.state, msg_id)
-    if old_poll is None:
-        return
-    with suppress(discord.HTTPException):
-        message = await channel.fetch_message(msg_id)
-        await message.edit(embed=build_closed_poll_embed(old_poll), view=None)
+    poll.closed = True
+    if poll.best_dates():
+        save_poll(msg_id, poll)
+    else:
+        untrack_poll(bot.state, msg_id)
+    await show_result(bot, poll, msg_id)
 
 
 async def post_recurring_poll(bot: StdBot, config: RecurringPollConfig, week: str, now: datetime) -> None:
@@ -42,7 +43,7 @@ async def post_recurring_poll(bot: StdBot, config: RecurringPollConfig, week: st
     if guild is None or not isinstance(channel, discord.abc.Messageable):
         return
 
-    await _close_previous_poll(bot, channel, config)
+    await _close_previous_poll(bot, config)
 
     dates = next_week_dates(now)
     poll = PollData(

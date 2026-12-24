@@ -20,9 +20,9 @@ HELP_FIELDS = (
             "Optionally ping a role when the poll goes out.\n"
             "Optionally set **expected respondents** — a list of people and/or a whole role. "
             "Anyone expected who hasn't responded ~24h before the poll resets gets an @ping "
-            "in the channel.\n"
+            "in the channel. Once they have all responded, the bot posts the best dates with a **Finalize** button.\n"
             "Each poll shows **Mon-Sun of the following week** for members to vote on.\n"
-            "The previous week's poll is automatically closed when the new one posts."
+            "When the new poll posts, last week's shrinks to its result and can be finalized until its dates pass."
         ),
     ),
     (

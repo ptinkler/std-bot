@@ -31,5 +31,5 @@ class TimezoneSelectView(discord.ui.View):
         event_ts = int(start.timestamp())
         await interaction.response.edit_message(
             content=f"<t:{event_ts}:F> — pick a voice channel or skip straight to Create:",
-            view=LocationView(self.context, event_ts),
+            view=LocationView(self.context, self.date_index, event_ts),
         )

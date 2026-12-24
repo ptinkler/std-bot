@@ -11,7 +11,7 @@ class BotState:
     """In-memory copy of what is stored in the database.
 
     Attributes:
-        polls: Open polls by message id.
+        polls: Polls that can still be voted on or finalised, by message id.
         recurring: Recurring poll configs by id.
     """
 

@@ -12,6 +12,7 @@ from std_bot.config import MissingTokenError, discord_token
 from std_bot.restore import restore_state
 from std_bot.storage.polls import save_poll
 from std_bot.storage.recurring import save_recurring
+from std_bot.ui.result import FinalizeView
 from tests.factories import make_draft, make_poll
 
 
@@ -30,6 +31,18 @@ async def test_restore_tracks_stored_polls_and_reattaches_their_buttons(
     assert bot.state.recurring == {config.id: config}
     add_view.assert_called_once()
     assert add_view.call_args.kwargs["message_id"] == 555
+
+
+async def test_restore_reattaches_the_finalize_button_of_results(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A closed poll and its "everyone has answered" message both get their button back."""
+    save_poll(555, make_poll(closed=True, answered_msg_id=888))
+    add_view = MagicMock()
+    monkeypatch.setattr(bot, "add_view", add_view)
+
+    restore_state(bot)
+
+    assert [call.kwargs["message_id"] for call in add_view.call_args_list] == [555, 888]
+    assert all(isinstance(call.args[0], FinalizeView) for call in add_view.call_args_list)
 
 
 async def test_the_slash_commands_are_registered(bot: StdBot) -> None:

@@ -53,10 +53,12 @@ def test_poll_embed_shows_the_description() -> None:
 
 def test_finalized_and_closed_embeds() -> None:
     """The finalised embed carries the event time; the closed one says the poll closed."""
-    done = build_finalized_poll_embed(make_poll(description="bring snacks"), 1234)
+    done = build_finalized_poll_embed(make_poll(description="bring snacks", scheduled={0: 1234}))
     assert "<t:1234:F>" in (done.description or "")
     assert "bring snacks" in (done.description or "")
-    assert "Poll Closed" in (build_closed_poll_embed(make_poll()).title or "")
+    closed = build_closed_poll_embed(make_poll(votes={1: {10}}, expected_respondent_ids=[10]))
+    assert "Poll Closed" in (closed.title or "")
+    assert closed.description == "Not finalized. Works for everyone: **Tue, Jan 13**"
 
 
 def test_votes_embed_lists_every_group() -> None:

@@ -9,7 +9,7 @@ class Base(DeclarativeBase):
 
 
 class PollRow(Base):
-    """An open poll: its message id and the poll serialised as JSON."""
+    """A poll that can still be voted on or finalised: its message id and the poll serialised as JSON."""
 
     __tablename__ = "polls"
 

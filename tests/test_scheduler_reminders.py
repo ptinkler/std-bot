@@ -82,6 +82,14 @@ async def test_role_members_are_resolved_live_at_reminder_time(bot: StdBot, monk
     assert "<@30>" in channel.send.await_args.args[0]
 
 
+async def test_no_reminder_once_a_date_is_scheduled(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A finalised poll kept for a second day no longer takes votes, so nobody is chased."""
+    config, channel = _setup(bot, monkeypatch)
+    _open_poll(bot, config, scheduled={0: 1234})
+    await send_reminders(bot, config, THURSDAY_19)
+    channel.send.assert_not_awaited()
+
+
 @pytest.mark.parametrize("scenario", ["no_open_poll", "nobody_expected", "poll_not_loaded"])
 async def test_reminder_skips_when_there_is_nothing_to_remind_about(
     bot: StdBot, monkeypatch: pytest.MonkeyPatch, scenario: str

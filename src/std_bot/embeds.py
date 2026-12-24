@@ -6,6 +6,7 @@ import discord
 
 from std_bot.domain.poll import PollData
 from std_bot.formatting import mention_limited, mention_users, person_count
+from std_bot.outcomes import describe_result, describe_scheduled
 from std_bot.timestamps import format_date
 
 MAX_MENTIONS_SHOWN = 6
@@ -14,20 +15,20 @@ FOOTER_WITH_CANNOT_ATTEND = "Click dates, or 🚫 if you can't make any • anyo
 
 
 def build_closed_poll_embed(poll: PollData) -> discord.Embed:
-    """Return the embed that replaces a weekly poll once it has closed."""
+    """Return the compact embed that replaces a weekly poll that closed without being finalised."""
     return discord.Embed(
         title=f"📅 {poll.event_name} — Poll Closed",
-        description="This weekly poll has closed. A new one has been posted.",
+        description=f"Not finalized. {describe_result(poll)}",
         color=discord.Color.dark_gray(),
     )
 
 
-def build_finalized_poll_embed(poll: PollData, event_ts: int) -> discord.Embed:
-    """Return the embed that replaces a poll once its event has been scheduled."""
+def build_finalized_poll_embed(poll: PollData) -> discord.Embed:
+    """Return the embed that replaces a poll once an event has been scheduled from it."""
     description = f"*{poll.description}*\n\n" if poll.description else ""
     return discord.Embed(
         title=f"📅 {poll.event_name}",
-        description=f"{description}Event scheduled for <t:{event_ts}:F>",
+        description=f"{description}Event scheduled for {describe_scheduled(poll)}",
         color=discord.Color.green(),
     )
 
