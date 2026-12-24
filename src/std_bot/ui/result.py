@@ -145,7 +145,7 @@ async def update_answered(bot: StdBot, poll: PollData, msg_id: int, *, responder
         responder_id: User whose answer triggered this; they are pinged if it completed the poll.
     """
     channel = poll_channel(bot, poll)
-    if channel is None or not poll.expected_respondent_ids:
+    if channel is None or not (poll.expected_respondent_ids or poll.answered_msg_id):
         return
     async with bot.result_lock:
         if not poll.is_open or msg_id not in bot.state.polls:

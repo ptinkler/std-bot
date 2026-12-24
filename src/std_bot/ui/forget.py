@@ -1,14 +1,18 @@
-"""Deleting what the bot stores about a member, at their request."""
+"""Deleting everything the bot stores about a member, at their request."""
 
+import asyncio
 import logging
+from functools import partial
 from typing import Self
 
 import discord
 
+from std_bot.backup.erase import erase_from_backups
+from std_bot.backup.settings import backup_dir
 from std_bot.bot import StdBot
+from std_bot.database.engine import get_engine
 from std_bot.domain.poll import PollData
-from std_bot.storage.polls import save_poll
-from std_bot.storage.preferences import delete_member_start
+from std_bot.storage.erasure import erase_member
 from std_bot.ui.publish import refresh_poll_message
 from std_bot.ui.reminder import update_reminder
 from std_bot.ui.result import show_result, update_answered
@@ -16,20 +20,18 @@ from std_bot.ui.result import show_result, update_answered
 log = logging.getLogger(__name__)
 
 FORGET_PROMPT = (
-    "**Delete what the bot stores about you?** In every server, this removes:\n"
+    "**Delete everything the bot stores about you?** In every server, and in its backups, this removes:\n"
     "• your saved timezone and start time\n"
-    "• your votes and 🚫 marks on current polls\n"
-    "-# It does not remove you from a poll's list of expected people (ask whoever runs the poll), or as the creator "
-    "of your own polls. The bot's logs and automatic backups are not changed; old backups are replaced over time."
+    "• your votes and 🚫 marks\n"
+    "• your place on lists of expected people, so polls stop waiting for you\n"
+    "• you as the creator of your polls, so only server admins can manage them\n"
+    "-# This cannot be undone. If a weekly poll expects everyone in a role you have, its next poll adds you again."
 )
-
-
-def _forget_votes(bot: StdBot, user_id: int) -> dict[int, PollData]:
-    """Remove the member from every tracked poll and return the polls that changed, by message id."""
-    changed = {msg_id: poll for msg_id, poll in bot.state.polls.items() if poll.forget(user_id)}
-    for msg_id, poll in changed.items():
-        save_poll(msg_id, poll)
-    return changed
+DONE = "✅ Everything the bot stored about you is deleted."
+BACKUPS_FAILED = (
+    "⚠️ Your data is deleted, but {count} backup(s) could not be changed. Please tell whoever runs the bot, "
+    "so they can remove them."
+)
 
 
 async def _redraw(bot: StdBot, msg_id: int, poll: PollData) -> None:
@@ -39,6 +41,24 @@ async def _redraw(bot: StdBot, msg_id: int, poll: PollData) -> None:
         await update_reminder(bot, poll, msg_id)
     else:
         await show_result(bot, poll, msg_id)
+
+
+async def forget_member(bot: StdBot, user_id: int) -> int:
+    """Erase a member from memory, the database, the backups and the poll messages.
+
+    Returns:
+        How many backups could not be changed.
+    """
+    changed = {msg_id: poll for msg_id, poll in bot.state.polls.items() if poll.forget(user_id)}
+    for config in bot.state.recurring.values():
+        config.forget(user_id)
+    erase = partial(erase_member, user_id=user_id)
+    erase(get_engine())
+    failed = await asyncio.to_thread(erase_from_backups, backup_dir(), erase)
+    log.info("member data erased, polls changed=%d backups failed=%d", len(changed), failed)
+    for msg_id, poll in changed.items():
+        await _redraw(bot, msg_id, poll)
+    return failed
 
 
 class ForgetView(discord.ui.View):
@@ -51,12 +71,8 @@ class ForgetView(discord.ui.View):
 
     @discord.ui.button(label="Delete My Data", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """Delete the data of whoever pressed the button, then take their name off the poll messages."""
-        user_id = interaction.user.id
-        delete_member_start(user_id)
-        changed = _forget_votes(self.bot, user_id)
-        # Deliberately without the user's id.
-        log.info("member data deleted, polls changed=%d", len(changed))
-        await interaction.response.edit_message(content="✅ Your saved settings and votes are deleted.", view=None)
-        for msg_id, poll in changed.items():
-            await _redraw(self.bot, msg_id, poll)
+        """Erase whoever pressed the button."""
+        await interaction.response.defer()
+        failed = await forget_member(self.bot, interaction.user.id)
+        text = BACKUPS_FAILED.format(count=failed) if failed else DONE
+        await interaction.edit_original_response(content=text, view=None)
