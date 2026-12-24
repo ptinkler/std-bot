@@ -5,7 +5,7 @@ from datetime import time
 
 from std_bot.database.engine import open_session
 from std_bot.database.tables import PollRow
-from std_bot.domain.poll import PollData
+from std_bot.domain.poll import PollData, Reminder
 from std_bot.domain.start_time import StartTime
 from std_bot.storage.polls import delete_poll, load_polls, save_poll
 from tests.factories import make_poll
@@ -25,6 +25,7 @@ def _poll() -> PollData:
         scheduled={1: 1234},
         answered_msg_id=888,
         answered_by=12,
+        reminder=Reminder(msg_id=999, resets_at=1234, user_ids=[10]),
     )
 
 

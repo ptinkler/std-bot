@@ -5,8 +5,16 @@ from typing import TypedDict
 
 from std_bot.database.engine import open_session
 from std_bot.database.tables import PollRow
-from std_bot.domain.poll import PollData
+from std_bot.domain.poll import PollData, Reminder
 from std_bot.domain.start_time import StartTime
+
+
+class ReminderRecord(TypedDict):
+    """A reminder as stored inside its poll."""
+
+    msg_id: int
+    resets_at: int
+    user_ids: list[int]
 
 
 class _PollCore(TypedDict):
@@ -35,6 +43,7 @@ class PollRecord(_PollCore):
     scheduled: dict[str, int]
     answered_msg_id: int | None
     answered_by: int | None
+    reminder: ReminderRecord | None
 
 
 class StoredPoll(_PollCore, total=False):
@@ -51,6 +60,13 @@ class StoredPoll(_PollCore, total=False):
     scheduled: dict[str, int]
     answered_msg_id: int | None
     answered_by: int | None
+    reminder: ReminderRecord | None
+
+
+def _encode_reminder(reminder: Reminder | None) -> ReminderRecord | None:
+    if reminder is None:
+        return None
+    return ReminderRecord(msg_id=reminder.msg_id, resets_at=reminder.resets_at, user_ids=reminder.user_ids)
 
 
 def _encode(poll: PollData) -> str:
@@ -73,12 +89,14 @@ def _encode(poll: PollData) -> str:
         scheduled={str(index): event_ts for index, event_ts in poll.scheduled.items()},
         answered_msg_id=poll.answered_msg_id,
         answered_by=poll.answered_by,
+        reminder=_encode_reminder(poll.reminder),
     )
     return json.dumps(record)
 
 
 def _decode(raw: str) -> PollData:
     record: StoredPoll = json.loads(raw)
+    reminder = record.get("reminder")
     return PollData(
         event_name=record["event_name"],
         description=record["description"],
@@ -97,6 +115,7 @@ def _decode(raw: str) -> PollData:
         scheduled={int(index): event_ts for index, event_ts in record.get("scheduled", {}).items()},
         answered_msg_id=record.get("answered_msg_id"),
         answered_by=record.get("answered_by"),
+        reminder=Reminder(**reminder) if reminder else None,
     )
 
 

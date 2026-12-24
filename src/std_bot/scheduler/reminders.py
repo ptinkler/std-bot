@@ -9,9 +9,9 @@ from std_bot.bot import StdBot
 from std_bot.domain.poll import PollData
 from std_bot.domain.recurring import RecurringPollConfig
 from std_bot.domain.schedule import iso_week, next_post_datetime
-from std_bot.formatting import mention_users
 from std_bot.guilds import resolve_expected_ids
 from std_bot.storage.recurring import mark_reminded
+from std_bot.ui.reminder import post_reminder
 
 log = logging.getLogger(__name__)
 
@@ -28,8 +28,9 @@ def _open_poll(bot: StdBot, config: RecurringPollConfig) -> PollData | None:
 
 async def send_reminders(bot: StdBot, config: RecurringPollConfig, now_local: datetime) -> None:
     """Ping the expected respondents who have not responded, once per cycle, when the reminder window opens."""
+    msg_id = config.last_poll_msg_id
     poll = _open_poll(bot, config)
-    if poll is None:
+    if msg_id is None or poll is None:
         return
 
     next_post = next_post_datetime(config.post_weekday, config.post_hour, config.post_minute, now_local)
@@ -49,8 +50,5 @@ async def send_reminders(bot: StdBot, config: RecurringPollConfig, now_local: da
     channel = guild.get_channel(config.channel_id) if guild else None
     if not pending or not isinstance(channel, discord.abc.Messageable):
         return
-    await channel.send(
-        f"⏰ Reminder for **{config.event_name}** — the poll resets <t:{int(next_post.timestamp())}:R>. "
-        f"Please respond (pick dates or 🚫 can't make any): {mention_users(pending)}"
-    )
+    await post_reminder(bot, channel, msg_id, resets_at=int(next_post.timestamp()), pending=pending)
     log.info("reminder sent config=%d pending=%d", config.id, len(pending))

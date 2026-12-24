@@ -17,6 +17,7 @@ from std_bot.poll_text import result_text
 from std_bot.storage.polls import save_poll
 from std_bot.ui.finalize.context import FinalizeContext
 from std_bot.ui.finalize.form import open_form
+from std_bot.ui.reminder import update_reminder
 
 log = logging.getLogger(__name__)
 
@@ -103,15 +104,17 @@ async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
+    await update_reminder(bot, poll, msg_id)
 
 
-async def show_cancelled(bot: StdBot, poll: PollData) -> None:
-    """Say on the "everyone has answered" message, if there is one, that the poll was cancelled."""
+async def show_cancelled(bot: StdBot, poll: PollData, msg_id: int) -> None:
+    """Say on the "everyone has answered" message that the untracked poll was cancelled, and remove its reminder."""
     channel = poll_channel(bot, poll)
     if channel is None:
         return
     async with bot.result_lock:
         await _edit_answered(channel, poll, f"🚫 **{poll.event_name}** was cancelled.", None)
+    await update_reminder(bot, poll, msg_id)
 
 
 async def _post_answered(bot: StdBot, channel: discord.abc.Messageable, poll: PollData, msg_id: int) -> None:

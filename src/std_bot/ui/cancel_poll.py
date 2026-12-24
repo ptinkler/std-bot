@@ -87,4 +87,4 @@ class CancelPollView(discord.ui.View):
             with suppress(discord.HTTPException):
                 message = await channel.fetch_message(self.msg_id)
                 await message.delete()
-        await show_cancelled(self.bot, poll)
+        await show_cancelled(self.bot, poll, self.msg_id)

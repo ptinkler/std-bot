@@ -12,6 +12,7 @@ from std_bot.embeds import build_votes_embed
 from std_bot.poll_text import date_text, has_hidden_names, heading_text, hint_text, status_text, vote_count
 from std_bot.storage.polls import save_poll
 from std_bot.ui.poll_mentions import allowed_mentions
+from std_bot.ui.reminder import update_reminder
 from std_bot.ui.result import start_finalizing, update_answered
 
 log = logging.getLogger(__name__)
@@ -149,6 +150,7 @@ class PollView(discord.ui.LayoutView):
             allowed_mentions=allowed_mentions(self.poll),
         )
         await update_answered(self.bot, self.poll, message_id(interaction), responder_id=interaction.user.id)
+        await update_reminder(self.bot, self.poll, message_id(interaction))
 
     async def vote(self, interaction: discord.Interaction, index: int) -> None:
         """Toggle a vote and refresh the poll message."""
