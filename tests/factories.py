@@ -56,6 +56,11 @@ def make_config(config_id: int = 1, **changes: Any) -> RecurringPollConfig:
     return RecurringPollConfig(id=config_id, **fields)
 
 
+def layout_text(view: discord.ui.LayoutView) -> str:
+    """Return all the text shown by a layout."""
+    return "\n".join(item.content for item in view.walk_children() if isinstance(item, discord.ui.TextDisplay))
+
+
 def make_interaction(user_id: int = 1, *, message_id: int = 555, manage_guild: bool = False) -> Any:
     """Return a fake interaction whose responses can be awaited and inspected."""
     interaction = MagicMock()

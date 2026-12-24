@@ -1,5 +1,6 @@
-"""The persistent buttons under every poll message."""
+"""The message of an open poll: its dates with a vote button each, and the buttons under them."""
 
+import itertools
 import logging
 from typing import Self
 
@@ -7,17 +8,17 @@ import discord
 
 from std_bot.bot import StdBot
 from std_bot.domain.poll import PollData
-from std_bot.embeds import build_poll_embed, build_votes_embed
-from std_bot.polls.lifecycle import untrack_poll
+from std_bot.embeds import build_votes_embed
+from std_bot.poll_text import date_text, has_hidden_names, heading_text, hint_text, status_text, vote_count
 from std_bot.storage.polls import save_poll
-from std_bot.timestamps import date_label
-from std_bot.ui.result import show_cancelled, start_finalizing, update_answered
+from std_bot.ui.poll_mentions import allowed_mentions
+from std_bot.ui.result import start_finalizing, update_answered
 
 log = logging.getLogger(__name__)
 
-DATES_PER_ROW = 5
-LAST_DATE_ROW = 3
-ACTION_ROW = 4
+BUTTONS_PER_ROW = 5
+# Discord allows 40 components in a message, and a date with its own button takes three.
+MAX_DATES_WITH_OWN_BUTTON = 10
 
 
 class MissingMessageError(RuntimeError):
@@ -36,15 +37,16 @@ def message_id(interaction: discord.Interaction) -> int:
 
 
 class VoteButton(discord.ui.Button["PollView"]):
-    """The button for one candidate date."""
+    """The button for one candidate date, green once everyone expected can make it."""
 
-    def __init__(self, owner: "PollView", index: int, timestamp: int) -> None:
+    def __init__(self, owner: "PollView", index: int, *, label: str) -> None:
         """Create the button for date number `index`."""
+        won = index in owner.poll.winning_dates()
         super().__init__(
-            label=date_label(timestamp),
+            label=label,
+            emoji="✋",
             custom_id=f"vote_{index}",
-            style=discord.ButtonStyle.secondary,
-            row=min(index // DATES_PER_ROW, LAST_DATE_ROW),
+            style=discord.ButtonStyle.success if won else discord.ButtonStyle.secondary,
         )
         self.owner = owner
         self.index = index
@@ -54,21 +56,80 @@ class VoteButton(discord.ui.Button["PollView"]):
         await self.owner.vote(interaction, self.index)
 
 
-class PollView(discord.ui.View):
-    """Voting, "See Votes", Finalize and Cancel buttons for one poll.
+class PollActions(discord.ui.ActionRow["PollView"]):
+    """The buttons that are about the whole poll."""
+
+    def __init__(self, owner: "PollView") -> None:
+        """Create the row, leaving out the buttons this poll has no use for."""
+        super().__init__()
+        self.owner = owner
+        if not owner.poll.allow_cannot_attend:
+            self.remove_item(self.cannot_attend)
+        if not has_hidden_names(owner.poll):
+            self.remove_item(self.see_votes)
+
+    @discord.ui.button(
+        label="Can't make any", emoji="🚫", style=discord.ButtonStyle.secondary, custom_id="cannot_attend"
+    )
+    async def cannot_attend(self, interaction: discord.Interaction, _button: discord.ui.Button["PollView"]) -> None:
+        """Toggle the user's "can't make any" mark and refresh the poll message."""
+        added = self.owner.poll.toggle_cannot_attend(interaction.user.id)
+        log.info(
+            "cannot_attend_%s user=%s poll=%s",
+            "added" if added else "removed",
+            interaction.user.id,
+            message_id(interaction),
+        )
+        await self.owner.update_message(interaction)
+
+    @discord.ui.button(label="See Votes", style=discord.ButtonStyle.primary, custom_id="see_votes")
+    async def see_votes(self, interaction: discord.Interaction, _button: discord.ui.Button["PollView"]) -> None:
+        """Show who voted for what, privately."""
+        await interaction.response.send_message(embed=build_votes_embed(self.owner.poll), ephemeral=True)
+
+    @discord.ui.button(label="Finalize Event", style=discord.ButtonStyle.success, custom_id="finalize")
+    async def finalize(self, interaction: discord.Interaction, _button: discord.ui.Button["PollView"]) -> None:
+        """Start picking the winning date."""
+        await start_finalizing(self.owner.bot, self.owner.poll, message_id(interaction), interaction)
+
+
+class PollView(discord.ui.LayoutView):
+    """The whole message of an open poll, drawn from the poll as it is when the view is created.
 
     Persistent: it has no timeout and fixed custom ids, so it keeps working after a restart.
     """
 
     def __init__(self, bot: StdBot, poll: PollData) -> None:
-        """Create the view with one button per date of `poll`."""
+        """Lay out `poll`."""
         super().__init__(timeout=None)
         self.bot = bot
         self.poll = poll
-        for index, timestamp in enumerate(poll.dates):
-            self.add_item(VoteButton(self, index, timestamp))
-        if not poll.allow_cannot_attend:
-            self.remove_item(self.cannot_attend)
+        if poll.mention_role_id is not None:
+            self.add_item(discord.ui.TextDisplay(f"<@&{poll.mention_role_id}>"))
+        box: discord.ui.Container[Self] = discord.ui.Container(accent_colour=discord.Color.blue())
+        box.add_item(discord.ui.TextDisplay(heading_text(poll)))
+        if len(poll.dates) <= MAX_DATES_WITH_OWN_BUTTON:
+            self._add_dates(box)
+        else:
+            self._add_numbered_dates(box)
+        status = status_text(poll)
+        if status:
+            box.add_item(discord.ui.TextDisplay(status))
+        box.add_item(discord.ui.TextDisplay(hint_text(poll)))
+        self.actions = PollActions(self)
+        box.add_item(self.actions)
+        self.add_item(box)
+
+    def _add_dates(self, box: discord.ui.Container[Self]) -> None:
+        for index in range(len(self.poll.dates)):
+            button = VoteButton(self, index, label=vote_count(self.poll, index))
+            box.add_item(discord.ui.Section(date_text(self.poll, index), accessory=button))
+
+    def _add_numbered_dates(self, box: discord.ui.Container[Self]) -> None:
+        indexes = range(len(self.poll.dates))
+        box.add_item(discord.ui.TextDisplay("\n".join(date_text(self.poll, index, numbered=True) for index in indexes)))
+        for row in itertools.batched(indexes, BUTTONS_PER_ROW, strict=False):
+            box.add_item(discord.ui.ActionRow(*(VoteButton(self, index, label=str(index + 1)) for index in row)))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Refuse a button pressed just after voting ended, before the message changed for that user."""
@@ -77,9 +138,16 @@ class PollView(discord.ui.View):
         await interaction.response.send_message("This poll is no longer open.", ephemeral=True)
         return False
 
-    async def _update_message(self, interaction: discord.Interaction) -> None:
+    async def update_message(self, interaction: discord.Interaction) -> None:
+        """Save the poll and redraw its message."""
         save_poll(message_id(interaction), self.poll)
-        await interaction.response.edit_message(embed=build_poll_embed(self.poll), view=self)
+        # Clearing the content and embed converts a message posted before this layout existed.
+        await interaction.response.edit_message(
+            content=None,
+            embed=None,
+            view=PollView(self.bot, self.poll),
+            allowed_mentions=allowed_mentions(self.poll),
+        )
         await update_answered(self.bot, self.poll, message_id(interaction), responder_id=interaction.user.id)
 
     async def vote(self, interaction: discord.Interaction, index: int) -> None:
@@ -92,45 +160,4 @@ class PollView(discord.ui.View):
             message_id(interaction),
             index,
         )
-        await self._update_message(interaction)
-
-    @discord.ui.button(
-        label="Can't make any",
-        emoji="🚫",
-        style=discord.ButtonStyle.secondary,
-        custom_id="cannot_attend",
-        row=ACTION_ROW,
-    )
-    async def cannot_attend(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """Toggle the user's "can't make any" mark and refresh the poll message."""
-        added = self.poll.toggle_cannot_attend(interaction.user.id)
-        log.info(
-            "cannot_attend_%s user=%s poll=%s",
-            "added" if added else "removed",
-            interaction.user.id,
-            message_id(interaction),
-        )
-        await self._update_message(interaction)
-
-    @discord.ui.button(label="See Votes", style=discord.ButtonStyle.primary, custom_id="see_votes", row=ACTION_ROW)
-    async def see_votes(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """Show who voted for what, privately."""
-        await interaction.response.send_message(embed=build_votes_embed(self.poll), ephemeral=True)
-
-    @discord.ui.button(label="Finalize Event", style=discord.ButtonStyle.success, custom_id="finalize", row=ACTION_ROW)
-    async def finalize(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """Start picking the winning date."""
-        await start_finalizing(self.bot, self.poll, message_id(interaction), interaction)
-
-    @discord.ui.button(label="Cancel Poll", style=discord.ButtonStyle.danger, custom_id="cancel", row=ACTION_ROW)
-    async def cancel(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
-        """Delete the poll; only its creator may."""
-        if interaction.user.id != self.poll.creator_id:
-            await interaction.response.send_message("Only the poll creator can cancel.", ephemeral=True)
-            return
-        untrack_poll(self.bot.state, message_id(interaction))
-        log.info("poll cancelled: %s", self.poll.event_name)
-        await interaction.response.defer()
-        if interaction.message is not None:
-            await interaction.message.delete()
-        await show_cancelled(self.bot, self.poll)
+        await self.update_message(interaction)

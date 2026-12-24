@@ -5,15 +5,15 @@ Covers the "everyone has answered" message and the poll's own message once votin
 
 import logging
 from contextlib import suppress
-from typing import Self
+from typing import Any, Self
 
 import discord
 
 from std_bot.bot import StdBot
 from std_bot.domain.poll import PollData
-from std_bot.embeds import build_closed_poll_embed, build_finalized_poll_embed
 from std_bot.guilds import poll_channel
 from std_bot.outcomes import answered_text
+from std_bot.poll_text import result_text
 from std_bot.storage.polls import save_poll
 from std_bot.timestamps import format_date
 from std_bot.ui.finalize.context import FinalizeContext
@@ -38,31 +38,56 @@ async def start_finalizing(bot: StdBot, poll: PollData, msg_id: int, interaction
     )
 
 
-class FinalizeView(discord.ui.View):
-    """A single button that finalises a poll, usable from any message.
-
-    Persistent: it has no timeout and a fixed custom id, so it keeps working after a restart.
-    """
+class FinalizeButton(discord.ui.Button[Any]):
+    """Finalises a poll from any message; its fixed custom id keeps it working after a restart."""
 
     def __init__(self, bot: StdBot, poll: PollData, msg_id: int) -> None:
-        """Create the view for the poll posted as message `msg_id`."""
-        super().__init__(timeout=None)
+        """Create the button for the poll posted as message `msg_id`."""
+        super().__init__(
+            label="Schedule another day" if poll.scheduled else "Finalize Event",
+            style=discord.ButtonStyle.success,
+            custom_id="finalize",
+        )
         self.bot = bot
         self.poll = poll
         self.msg_id = msg_id
-        self.finalize.label = "Schedule another day" if poll.scheduled else "Finalize Event"
 
-    @discord.ui.button(style=discord.ButtonStyle.success, custom_id="finalize")
-    async def finalize(self, interaction: discord.Interaction, _button: discord.ui.Button[Self]) -> None:
+    async def callback(self, interaction: discord.Interaction) -> None:
         """Start picking the winning date."""
         await start_finalizing(self.bot, self.poll, self.msg_id, interaction)
 
 
+def _can_finalize(bot: StdBot, poll: PollData, msg_id: int) -> bool:
+    """Return whether the poll is still tracked and has a date worth picking."""
+    return msg_id in bot.state.polls and bool(poll.best_dates())
+
+
+class FinalizeView(discord.ui.View):
+    """The button under the "everyone has answered" message."""
+
+    def __init__(self, bot: StdBot, poll: PollData, msg_id: int) -> None:
+        """Create the view for the poll posted as message `msg_id`."""
+        super().__init__(timeout=None)
+        self.add_item(FinalizeButton(bot, poll, msg_id))
+
+
+class ResultView(discord.ui.LayoutView):
+    """The poll's own message once voting is over, with the button while a date can still be scheduled."""
+
+    def __init__(self, bot: StdBot, poll: PollData, msg_id: int) -> None:
+        """Lay out the result of the poll posted as message `msg_id`."""
+        super().__init__(timeout=None)
+        colour = discord.Color.green() if poll.scheduled else discord.Color.dark_gray()
+        box: discord.ui.Container[Self] = discord.ui.Container(accent_colour=colour)
+        box.add_item(discord.ui.TextDisplay(result_text(poll)))
+        if _can_finalize(bot, poll, msg_id):
+            row: discord.ui.ActionRow[Self] = discord.ui.ActionRow(FinalizeButton(bot, poll, msg_id))
+            box.add_item(row)
+        self.add_item(box)
+
+
 def _view(bot: StdBot, poll: PollData, msg_id: int) -> FinalizeView | None:
-    """Return the button while the poll is tracked and has a date worth picking."""
-    if msg_id not in bot.state.polls or not poll.best_dates():
-        return None
-    return FinalizeView(bot, poll, msg_id)
+    return FinalizeView(bot, poll, msg_id) if _can_finalize(bot, poll, msg_id) else None
 
 
 async def _edit_answered(
@@ -81,10 +106,14 @@ async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
     if channel is None:
         return
     async with bot.result_lock:
-        embed = build_finalized_poll_embed(poll) if poll.scheduled else build_closed_poll_embed(poll)
         with suppress(discord.HTTPException):
             message = await channel.fetch_message(msg_id)
-            await message.edit(embed=embed, view=_view(bot, poll, msg_id))
+            await message.edit(
+                content=None,
+                embed=None,
+                view=ResultView(bot, poll, msg_id),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
 
 

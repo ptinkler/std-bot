@@ -56,9 +56,9 @@ async def post_recurring_poll(bot: StdBot, config: RecurringPollConfig, week: st
         votes={index: set() for index in range(len(dates))},
         allow_cannot_attend=config.allow_cannot_attend,
         expected_respondent_ids=resolve_expected_ids(guild, config.expected_role_id, config.expected_respondent_ids),
+        mention_role_id=config.mention_role_id,
     )
-    content = f"<@&{config.mention_role_id}>" if config.mention_role_id else None
-    msg_id = await publish_poll(bot, channel, poll, content=content)
+    msg_id = await publish_poll(bot, channel, poll)
     mark_posted(config.id, week, msg_id)
     config.last_posted_week = week
     config.last_poll_msg_id = msg_id
