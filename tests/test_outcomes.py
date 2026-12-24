@@ -30,7 +30,8 @@ def test_answered_text_follows_the_poll() -> None:
     poll = make_poll(votes={0: {10}}, expected_respondent_ids=[10], answered_by=10)
     assert "<@10> you were last" in answered_text(poll)
     poll.votes[0].clear()
-    assert "waiting on <@10> again" in answered_text(poll)
+    poll.votes[1] = {99}
+    assert answered_text(poll) == "⏳ **Game night** is waiting on <@10> again."
     poll.scheduled = {1: 2000, 0: 1000}
     assert answered_text(poll) == "✅ **Game night** is on <t:1000:F>, <t:2000:F>"
 
