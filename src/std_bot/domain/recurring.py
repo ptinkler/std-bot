@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from std_bot.domain.poll import NOBODY
 from std_bot.domain.start_time import StartTime
 
 
@@ -59,3 +60,9 @@ class RecurringPollConfig(RecurringPollDraft):
     last_poll_msg_id: int | None = None
     last_reminded_week: str | None = None
     usual_start: StartTime | None = None
+
+    def forget(self, user_id: int) -> None:
+        """Remove a user from the expected people, and as the creator."""
+        self.expected_respondent_ids = [other for other in self.expected_respondent_ids if other != user_id]
+        if self.creator_id == user_id:
+            self.creator_id = NOBODY

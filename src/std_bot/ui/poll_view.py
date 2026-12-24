@@ -175,9 +175,8 @@ class PollView(discord.ui.LayoutView):
         """Toggle a vote and refresh the poll message."""
         added = self.poll.toggle_vote(index, interaction.user.id)
         log.info(
-            "vote_%s user=%s poll=%s date=%s",
+            "vote_%s poll=%s date=%s",
             "added" if added else "removed",
-            interaction.user.id,
             message_id(interaction),
             index,
         )
@@ -187,9 +186,8 @@ class PollView(discord.ui.LayoutView):
         """Toggle a "can't make any" mark and refresh the poll message."""
         added = self.poll.toggle_cannot_attend(interaction.user.id)
         log.info(
-            "cannot_attend_%s user=%s poll=%s",
+            "cannot_attend_%s poll=%s",
             "added" if added else "removed",
-            interaction.user.id,
             message_id(interaction),
         )
         await self.update_message(interaction)

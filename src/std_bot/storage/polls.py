@@ -71,7 +71,8 @@ def _encode_reminder(reminder: Reminder | None) -> ReminderRecord | None:
     return ReminderRecord(msg_id=reminder.msg_id, resets_at=reminder.resets_at, user_ids=reminder.user_ids)
 
 
-def _encode(poll: PollData) -> str:
+def encode_poll(poll: PollData) -> str:
+    """Return a poll as the JSON stored in the `polls.data` column."""
     record = PollRecord(
         event_name=poll.event_name,
         description=poll.description,
@@ -97,7 +98,8 @@ def _encode(poll: PollData) -> str:
     return json.dumps(record)
 
 
-def _decode(raw: str) -> PollData:
+def decode_poll(raw: str) -> PollData:
+    """Rebuild a poll from its stored JSON."""
     record: StoredPoll = json.loads(raw)
     reminder = record.get("reminder")
     return PollData(
@@ -128,9 +130,9 @@ def save_poll(msg_id: int, poll: PollData) -> None:
     with open_session() as session:
         row = session.get(PollRow, msg_id)
         if row:
-            row.data = _encode(poll)
+            row.data = encode_poll(poll)
         else:
-            session.add(PollRow(msg_id=msg_id, data=_encode(poll)))
+            session.add(PollRow(msg_id=msg_id, data=encode_poll(poll)))
         session.commit()
 
 
@@ -146,4 +148,4 @@ def delete_poll(msg_id: int) -> None:
 def load_polls() -> dict[int, PollData]:
     """Return every stored poll by message id."""
     with open_session() as session:
-        return {row.msg_id: _decode(row.data) for row in session.query(PollRow)}
+        return {row.msg_id: decode_poll(row.data) for row in session.query(PollRow)}

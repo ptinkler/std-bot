@@ -43,6 +43,13 @@ HELP_FIELDS = (
             "expected respondents, and the can't-make-any option, or **cancel** a recurring or open poll."
         ),
     ),
+    (
+        "/std → Forget Me",
+        (
+            "Deletes everything the bot stores about you, in every server and in its backups.\n"
+            "The bot knows you only by your Discord user ID."
+        ),
+    ),
 )
 
 

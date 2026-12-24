@@ -54,9 +54,9 @@ async def test_the_slash_commands_are_registered(bot: StdBot) -> None:
 
 
 def test_the_help_embed_has_a_field_per_feature() -> None:
-    """The help text covers the four flows and carries its footer."""
+    """The help text covers every flow and carries its footer."""
     embed = build_help_embed()
-    assert len(embed.fields) == 4
+    assert len(embed.fields) == 5
     assert embed.footer.text == "Votes are saved across bot restarts."
 
 

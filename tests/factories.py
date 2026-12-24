@@ -76,6 +76,7 @@ def make_interaction(user_id: int = 1, *, message_id: int = 555, manage_guild: b
     interaction.response.send_modal = AsyncMock()
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
+    interaction.edit_original_response = AsyncMock()
     return interaction
 
 
