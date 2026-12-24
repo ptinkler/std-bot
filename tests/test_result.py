@@ -60,7 +60,7 @@ async def test_quick_votes_edit_the_message_instead_of_posting_again(
 
     channel.send.assert_awaited_once()
     content = channel.fetch_message.return_value.edit.await_args.kwargs["content"]
-    assert "**Mon, Jan 12**, **Tue, Jan 13**" in content
+    assert "**Monday, <t:1043200:D>**, **Tuesday, <t:1129600:D>**" in content
 
 
 async def test_everyone_unavailable_is_announced_without_a_button(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:

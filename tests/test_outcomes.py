@@ -9,10 +9,14 @@ from tests.factories import make_poll
 @pytest.mark.parametrize(
     ("votes", "expected", "text"),
     [
-        ({0: {10, 11}, 1: {10, 11}}, [10, 11], "Works for everyone: **Mon, Jan 12**, **Tue, Jan 13**"),
-        ({0: {10}, 1: {10, 11}}, [10, 11, 12], "No date works for everyone. Best: **Tue, Jan 13** (2 of 3)"),
-        ({0: {10, 98, 99}}, [10, 11], "No date works for everyone. Best: **Mon, Jan 12** (1 of 2)"),
-        ({0: {10}}, [], "Most votes: **Mon, Jan 12** (1 person)"),
+        (
+            {0: {10, 11}, 1: {10, 11}},
+            [10, 11],
+            "Works for everyone: **Monday, <t:1043200:D>**, **Tuesday, <t:1129600:D>**",
+        ),
+        ({0: {10}, 1: {10, 11}}, [10, 11, 12], "No date works for everyone. Best: **Tuesday, <t:1129600:D>** (2 of 3)"),
+        ({0: {10, 98, 99}}, [10, 11], "No date works for everyone. Best: **Monday, <t:1043200:D>** (1 of 2)"),
+        ({0: {10}}, [], "Most votes: **Monday, <t:1043200:D>** (1 person)"),
         ({}, [10], "No date works for anyone."),
     ],
 )

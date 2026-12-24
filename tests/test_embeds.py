@@ -58,7 +58,7 @@ def test_finalized_and_closed_embeds() -> None:
     assert "bring snacks" in (done.description or "")
     closed = build_closed_poll_embed(make_poll(votes={1: {10}}, expected_respondent_ids=[10]))
     assert "Poll Closed" in (closed.title or "")
-    assert closed.description == "Not finalized. Works for everyone: **Tue, Jan 13**"
+    assert closed.description == "Not finalized. Works for everyone: **Tuesday, <t:1129600:D>**"
 
 
 def test_votes_embed_lists_every_group() -> None:
