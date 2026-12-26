@@ -27,16 +27,22 @@ async def start_finalizing(bot: StdBot, poll: PollData, msg_id: int, interaction
     await open_form(FinalizeContext(bot, poll, msg_id, show_result), interaction, editing=False)
 
 
+def _button_look(poll: PollData) -> tuple[str, discord.ButtonStyle]:
+    """Return the button's label and style: low-key when picking a date would leave someone out."""
+    if poll.scheduled:
+        return "Schedule another day", discord.ButtonStyle.success
+    if poll.expected_respondent_ids and not poll.winning_dates():
+        return "Schedule anyway", discord.ButtonStyle.secondary
+    return "Finalize Event", discord.ButtonStyle.success
+
+
 class FinalizeButton(discord.ui.Button[Any]):
     """Finalises a poll from any message; its fixed custom id keeps it working after a restart."""
 
     def __init__(self, bot: StdBot, poll: PollData, msg_id: int) -> None:
         """Create the button for the poll posted as message `msg_id`."""
-        super().__init__(
-            label="Schedule another day" if poll.scheduled else "Finalize Event",
-            style=discord.ButtonStyle.success,
-            custom_id="finalize",
-        )
+        label, style = _button_look(poll)
+        super().__init__(label=label, style=style, custom_id="finalize")
         self.bot = bot
         self.poll = poll
         self.msg_id = msg_id
@@ -75,6 +81,15 @@ class ResultView(discord.ui.LayoutView):
         self.add_item(box)
 
 
+def _answered_content(poll: PollData, msg_id: int) -> str:
+    """Return the "everyone has answered" text, with a link back to the poll while votes can still be changed."""
+    text = answered_text(poll)
+    if not poll.is_open:
+        return text
+    url = f"https://discord.com/channels/{poll.guild_id}/{poll.channel_id}/{msg_id}"
+    return f"{text}\n-# Plans changed? The poll is still open: [change your vote]({url})"
+
+
 def _view(bot: StdBot, poll: PollData, msg_id: int) -> FinalizeView | None:
     return FinalizeView(bot, poll, msg_id) if _can_finalize(bot, poll, msg_id) else None
 
@@ -103,7 +118,7 @@ async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
                 view=ResultView(bot, poll, msg_id),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-        await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
+        await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
     await update_reminder(bot, poll, msg_id)
 
 
@@ -122,9 +137,9 @@ async def _post_answered(bot: StdBot, channel: discord.abc.Messageable, poll: Po
     view = _view(bot, poll, msg_id)
     try:
         if view is None:
-            message = await channel.send(answered_text(poll), reference=reference)
+            message = await channel.send(_answered_content(poll, msg_id), reference=reference)
         else:
-            message = await channel.send(answered_text(poll), reference=reference, view=view)
+            message = await channel.send(_answered_content(poll, msg_id), reference=reference, view=view)
     except discord.HTTPException:
         log.exception("could not announce that everyone answered poll=%d", msg_id)
         return
@@ -151,7 +166,7 @@ async def update_answered(bot: StdBot, poll: PollData, msg_id: int, *, responder
         if not poll.is_open or msg_id not in bot.state.polls:
             return
         if poll.answered_msg_id is not None:
-            await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
+            await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
         elif not poll.pending():
             poll.answered_by = responder_id
             await _post_answered(bot, channel, poll, msg_id)
