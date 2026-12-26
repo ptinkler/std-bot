@@ -99,6 +99,42 @@ async def test_a_vote_can_be_changed_after_everyone_answered(bot: StdBot, monkey
     assert "change your vote" not in edit.await_args.kwargs["content"]
 
 
+async def test_the_message_goes_when_an_answer_is_missing_again(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unticking "can't make any" removes the message; answering again posts a new one."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}})
+    view = PollView(bot, poll)
+    await view.toggle_cannot_attend(make_interaction(11))
+    await view.toggle_cannot_attend(make_interaction(11))
+    channel.fetch_message.return_value.delete.assert_awaited_once()
+    assert load_polls()[555].answered_msg_id is None
+
+    await view.vote(make_interaction(11), 0)
+    assert channel.send.await_count == 2
+    assert "<@11> you were last" in channel.send.await_args.args[0]
+
+
+async def test_unticking_that_restores_votes_keeps_the_message(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Someone whose earlier dates come back has still answered."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}, 1: {11}}, answered_msg_id=ANSWERED_ID)
+    view = PollView(bot, poll)
+    await view.toggle_cannot_attend(make_interaction(11))
+    await view.toggle_cannot_attend(make_interaction(11))
+    channel.fetch_message.return_value.delete.assert_not_awaited()
+    assert "Everyone's answered" in channel.fetch_message.return_value.edit.await_args.kwargs["content"]
+
+
+@pytest.mark.parametrize(("status", "kept"), [(404, None), (403, ANSWERED_ID)])
+async def test_a_failed_removal_is_retried_unless_the_message_is_gone(
+    bot: StdBot, monkeypatch: pytest.MonkeyPatch, status: int, kept: int | None
+) -> None:
+    """The message is only forgotten once it no longer exists."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10, 11}}, answered_msg_id=ANSWERED_ID)
+    error = discord.NotFound if status == 404 else discord.Forbidden
+    channel.fetch_message.side_effect = error(MagicMock(status=status), "nope")
+    await PollView(bot, poll).vote(make_interaction(11), 0)
+    assert poll.answered_msg_id == kept
+
+
 async def test_a_failed_announcement_is_retried_on_the_next_vote(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
     """If Discord refuses the message the vote still counts, and nothing is recorded as posted."""
     poll, channel = _track(bot, monkeypatch, votes={0: {10}})

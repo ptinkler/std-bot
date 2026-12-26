@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 
 from std_bot.domain.poll import PollData
-from std_bot.formatting import mention_users, person_count
+from std_bot.formatting import person_count
 from std_bot.timestamps import format_candidate
 
 
@@ -39,9 +39,6 @@ def answered_text(poll: PollData) -> str:
     """
     if poll.scheduled:
         return f"✅ **{poll.event_name}** is on {describe_scheduled(poll)}"
-    pending = poll.pending()
-    if pending:
-        return f"⏳ **{poll.event_name}** is waiting on {mention_users(pending)} again."
     if not poll.winning_dates():
         return f"🗳️ Everyone's answered **{poll.event_name}**.\n{describe_result(poll)}"
     request = f" <@{poll.answered_by}> you were last, so pick a date!" if poll.answered_by is not None else ""
