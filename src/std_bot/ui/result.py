@@ -99,9 +99,38 @@ async def _edit_answered(
 ) -> None:
     if poll.answered_msg_id is None:
         return
-    with suppress(discord.HTTPException):
+    try:
         message = await channel.fetch_message(poll.answered_msg_id)
         await message.edit(content=text, view=view)
+    except discord.HTTPException:
+        log.exception("could not update the answered message msg=%d", poll.answered_msg_id)
+
+
+async def _delete_answered(bot: StdBot, channel: discord.abc.Messageable, poll: PollData, msg_id: int) -> None:
+    """Remove the message, so that a new one is posted when everyone has answered again."""
+    if poll.answered_msg_id is None:
+        return
+    try:
+        message = await channel.fetch_message(poll.answered_msg_id)
+        await message.delete()
+    except discord.NotFound:
+        log.info("answered message was already gone poll=%d", msg_id)
+    except discord.HTTPException:
+        # Its id is kept, so the next change to the poll tries again.
+        log.exception("could not delete the answered message poll=%d", msg_id)
+        return
+    poll.answered_msg_id = None
+    poll.answered_by = None
+    if msg_id in bot.state.polls:
+        save_poll(msg_id, poll)
+
+
+async def _refresh_answered(bot: StdBot, channel: discord.abc.Messageable, poll: PollData, msg_id: int) -> None:
+    """Bring the message up to date, or remove it if someone's answer is missing again."""
+    if poll.pending() and not poll.scheduled:
+        await _delete_answered(bot, channel, poll, msg_id)
+    else:
+        await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
 
 
 async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
@@ -118,7 +147,7 @@ async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
                 view=ResultView(bot, poll, msg_id),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-        await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
+        await _refresh_answered(bot, channel, poll, msg_id)
     await update_reminder(bot, poll, msg_id)
 
 
@@ -151,7 +180,7 @@ async def _post_answered(bot: StdBot, channel: discord.abc.Messageable, poll: Po
 
 
 async def update_answered(bot: StdBot, poll: PollData, msg_id: int, *, responder_id: int | None = None) -> None:
-    """Announce that everyone expected has answered an open poll, or bring that message up to date.
+    """Announce that everyone expected has answered an open poll, or update or remove that message.
 
     Args:
         bot: The running bot.
@@ -166,7 +195,7 @@ async def update_answered(bot: StdBot, poll: PollData, msg_id: int, *, responder
         if not poll.is_open or msg_id not in bot.state.polls:
             return
         if poll.answered_msg_id is not None:
-            await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
+            await _refresh_answered(bot, channel, poll, msg_id)
         elif not poll.pending():
             poll.answered_by = responder_id
             await _post_answered(bot, channel, poll, msg_id)
