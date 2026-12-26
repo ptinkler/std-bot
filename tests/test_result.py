@@ -13,7 +13,7 @@ from std_bot.domain.poll import PollData
 from std_bot.scheduler.expiry import expire_polls
 from std_bot.storage.polls import load_polls, save_poll
 from std_bot.ui.poll_view import PollView
-from std_bot.ui.result import FinalizeButton, FinalizeView, start_finalizing
+from std_bot.ui.result import FinalizeButton, FinalizeView, show_result, start_finalizing
 from tests.factories import layout_text, make_channel, make_guild, make_interaction, make_poll, serve_guild
 
 ANSWERED_ID = 888
@@ -78,6 +78,25 @@ async def test_a_date_that_leaves_someone_out_can_still_be_picked(bot: StdBot, m
     assert "you were last" not in channel.send.await_args.args[0]
     button = channel.send.await_args.kwargs["view"].children[0]
     assert (button.label, button.style) == ("Schedule anyway", discord.ButtonStyle.secondary)
+
+
+async def test_a_vote_can_be_changed_after_everyone_answered(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The last "can't make any" leaves the poll open, and the message links back to it until voting ends."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}})
+    view = PollView(bot, poll)
+    interaction = make_interaction(11)
+    await view.toggle_cannot_attend(interaction)
+    assert "/2/3/555)" in channel.send.await_args.args[0]
+    assert isinstance(interaction.response.edit_message.await_args.kwargs["view"], PollView)
+
+    assert await view.interaction_check(make_interaction(11))
+    await view.vote(make_interaction(11), 0)
+    edit = channel.fetch_message.return_value.edit
+    assert "Works for everyone" in edit.await_args.kwargs["content"]
+
+    poll.closed = True
+    await show_result(bot, poll, 555)
+    assert "change your vote" not in edit.await_args.kwargs["content"]
 
 
 async def test_a_failed_announcement_is_retried_on_the_next_vote(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:

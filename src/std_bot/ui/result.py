@@ -81,6 +81,15 @@ class ResultView(discord.ui.LayoutView):
         self.add_item(box)
 
 
+def _answered_content(poll: PollData, msg_id: int) -> str:
+    """Return the "everyone has answered" text, with a link back to the poll while votes can still be changed."""
+    text = answered_text(poll)
+    if not poll.is_open:
+        return text
+    url = f"https://discord.com/channels/{poll.guild_id}/{poll.channel_id}/{msg_id}"
+    return f"{text}\n-# Plans changed? The poll is still open: [change your vote]({url})"
+
+
 def _view(bot: StdBot, poll: PollData, msg_id: int) -> FinalizeView | None:
     return FinalizeView(bot, poll, msg_id) if _can_finalize(bot, poll, msg_id) else None
 
@@ -109,7 +118,7 @@ async def show_result(bot: StdBot, poll: PollData, msg_id: int) -> None:
                 view=ResultView(bot, poll, msg_id),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-        await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
+        await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
     await update_reminder(bot, poll, msg_id)
 
 
@@ -128,9 +137,9 @@ async def _post_answered(bot: StdBot, channel: discord.abc.Messageable, poll: Po
     view = _view(bot, poll, msg_id)
     try:
         if view is None:
-            message = await channel.send(answered_text(poll), reference=reference)
+            message = await channel.send(_answered_content(poll, msg_id), reference=reference)
         else:
-            message = await channel.send(answered_text(poll), reference=reference, view=view)
+            message = await channel.send(_answered_content(poll, msg_id), reference=reference, view=view)
     except discord.HTTPException:
         log.exception("could not announce that everyone answered poll=%d", msg_id)
         return
@@ -157,7 +166,7 @@ async def update_answered(bot: StdBot, poll: PollData, msg_id: int, *, responder
         if not poll.is_open or msg_id not in bot.state.polls:
             return
         if poll.answered_msg_id is not None:
-            await _edit_answered(channel, poll, answered_text(poll), _view(bot, poll, msg_id))
+            await _edit_answered(channel, poll, _answered_content(poll, msg_id), _view(bot, poll, msg_id))
         elif not poll.pending():
             poll.answered_by = responder_id
             await _post_answered(bot, channel, poll, msg_id)
