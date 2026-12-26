@@ -27,16 +27,22 @@ async def start_finalizing(bot: StdBot, poll: PollData, msg_id: int, interaction
     await open_form(FinalizeContext(bot, poll, msg_id, show_result), interaction, editing=False)
 
 
+def _button_look(poll: PollData) -> tuple[str, discord.ButtonStyle]:
+    """Return the button's label and style: low-key when picking a date would leave someone out."""
+    if poll.scheduled:
+        return "Schedule another day", discord.ButtonStyle.success
+    if poll.expected_respondent_ids and not poll.winning_dates():
+        return "Schedule anyway", discord.ButtonStyle.secondary
+    return "Finalize Event", discord.ButtonStyle.success
+
+
 class FinalizeButton(discord.ui.Button[Any]):
     """Finalises a poll from any message; its fixed custom id keeps it working after a restart."""
 
     def __init__(self, bot: StdBot, poll: PollData, msg_id: int) -> None:
         """Create the button for the poll posted as message `msg_id`."""
-        super().__init__(
-            label="Schedule another day" if poll.scheduled else "Finalize Event",
-            style=discord.ButtonStyle.success,
-            custom_id="finalize",
-        )
+        label, style = _button_look(poll)
+        super().__init__(label=label, style=style, custom_id="finalize")
         self.bot = bot
         self.poll = poll
         self.msg_id = msg_id

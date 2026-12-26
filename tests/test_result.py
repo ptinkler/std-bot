@@ -60,7 +60,7 @@ async def test_quick_votes_edit_the_message_instead_of_posting_again(
 
     channel.send.assert_awaited_once()
     content = channel.fetch_message.return_value.edit.await_args.kwargs["content"]
-    assert "**Monday, <t:1043200:D>**, **Tuesday, <t:1129600:D>**" in content
+    assert "- Monday, <t:1043200:D>\n- Tuesday, <t:1129600:D>" in content
 
 
 async def test_everyone_unavailable_is_announced_without_a_button(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -69,6 +69,15 @@ async def test_everyone_unavailable_is_announced_without_a_button(bot: StdBot, m
     await PollView(bot, poll).toggle_cannot_attend(make_interaction(11))
     assert "No date works for anyone." in channel.send.await_args.args[0]
     assert "view" not in channel.send.await_args.kwargs
+
+
+async def test_a_date_that_leaves_someone_out_can_still_be_picked(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a date for everyone nobody is told to pick, but a low-key button still allows it."""
+    poll, channel = _track(bot, monkeypatch, votes={0: {10}})
+    await PollView(bot, poll).toggle_cannot_attend(make_interaction(11))
+    assert "you were last" not in channel.send.await_args.args[0]
+    button = channel.send.await_args.kwargs["view"].children[0]
+    assert (button.label, button.style) == ("Schedule anyway", discord.ButtonStyle.secondary)
 
 
 async def test_a_failed_announcement_is_retried_on_the_next_vote(bot: StdBot, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -44,7 +44,7 @@ def test_names_are_hidden_above_the_limit(voters: int, hidden: bool) -> None:
 def test_result_text() -> None:
     """A closed poll names its winners; a scheduled one gives the time."""
     poll = make_poll(votes={1: {10}}, expected_respondent_ids=[10], description="bring snacks")
-    assert "Poll Closed\nNot finalized. Works for everyone: **Tuesday, <t:1129600:D>**" in result_text(poll)
+    assert "Poll Closed\nNot finalized. Works for everyone:\n- Tuesday, <t:1129600:D>" in result_text(poll)
     poll.scheduled = {1: 1234}
     assert "bring snacks" in result_text(poll)
     assert "Event scheduled for <t:1234:F>" in result_text(poll)
