@@ -6,7 +6,7 @@ dependencies = [
     "alembic>=1.20.1",
     "discord-py==2.7.1",
     "python-dotenv>=1.2.4",
-    "sqlalchemy>=2.0.58",
+    "sqlalchemy>=2.1.10",
     "sqlcipher3>=0.7.0",
 ]
 
@@ -15,7 +15,7 @@ dev = [
     "basedpyright>=1.40.2",
     "pytest>=8",
     "pytest-asyncio>=0.24",
-    "ruff>=0.17.6",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
