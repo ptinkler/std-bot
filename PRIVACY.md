@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 24 December 2026. This covers std-bot, a Discord bot that runs availability polls. "The operator" is whoever runs the copy of the bot in your server.
+Effective 2 January 2027. This covers std-bot, a Discord bot that runs availability polls. "The operator" is whoever runs the copy of the bot in your server.
 
 ## What the bot stores
 
@@ -21,11 +21,11 @@ The bot sees who is in a server and which roles they have, to work out who is ex
 
 The bot makes regular copies of its database and keeps only the newest ones (by default one a day, seven in total). When your data is erased, it is erased from these copies too.
 
-The operator may also back up the whole server the bot runs on, to recover from a disaster. Those backups cannot be edited, so data erased from the bot stays in them until they expire. For the copy run by this project's author they are encrypted and expire after at most seven months. They are only used to rebuild the server; if that ever brings erased data back, it can be erased again in the same way.
+The operator may also back up the whole server the bot runs on, to recover from a disaster. Those backups cannot be edited, so data erased from the bot stays in them until they expire. For the copy run by this project's author they are encrypted and expire after at most nine months. A copy of them is stored in the EU with Backblaze, a storage company, which cannot read it. They are only used to rebuild the server; if that ever brings erased data back, it can be erased again in the same way.
 
 ## Who it is shared with
 
-Nobody. Polls are shown in your Discord server, where its members can see your votes, and Discord handles them under [its own privacy policy](https://discord.com/privacy). The data is not sold, used for advertising or analysed.
+Nobody, apart from the storage company named under Backups, which only holds an encrypted copy. Polls are shown in your Discord server, where its members can see your votes, and Discord handles them under [its own privacy policy](https://discord.com/privacy). The data is not sold, used for advertising or analysed.
 
 ## Changing or deleting your data
 
