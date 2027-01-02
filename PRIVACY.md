@@ -25,7 +25,7 @@ The operator may also back up the whole server the bot runs on, to recover from 
 
 ## Who it is shared with
 
-Nobody can read it except the operator, and the only company storing it is the one named under Backups. Polls are shown in your Discord server, where its members can see your votes, and Discord handles them under [its own privacy policy](https://discord.com/privacy). The data is not sold, used for advertising or analysed.
+Nobody, apart from the storage company named under Backups, which only holds an encrypted copy. Polls are shown in your Discord server, where its members can see your votes, and Discord handles them under [its own privacy policy](https://discord.com/privacy). The data is not sold, used for advertising or analysed.
 
 ## Changing or deleting your data
 
